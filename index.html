@@ -139,6 +139,51 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #auth .qr svg{display:block;width:150px;height:150px}
 #auth .secretrow{display:flex;gap:.5rem;align-items:stretch;margin-bottom:1rem}#auth code{flex:1;word-break:break-all;background:#eef0f2;color:#111;border:1px solid #d5d8dc;padding:.6rem .5rem;border-radius:6px;font-size:.72rem;font-weight:600;letter-spacing:0;text-align:center;user-select:all;display:flex;align-items:center;justify-content:center}#auth .copybtn{width:auto;padding:0 .9rem;margin:0;background:#fff;color:#2d6a4f;border:1px solid #2d6a4f;letter-spacing:0;font-size:.85rem}
 #signout{position:fixed;top:10px;right:14px;z-index:50;background:none;border:1px solid #ccc;border-radius:6px;padding:4px 10px;font-size:.8rem;cursor:pointer;color:#444;display:none}
+
+.post{cursor:pointer}.post:hover{outline-color:var(--ink)}
+.post .cb{float:right;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 5px;margin-left:4px}
+#todayM{margin-left:8px}
+#pm{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px}
+#pm.open{display:flex}
+#pm .box{background:var(--bg);color:var(--ink);border-radius:12px;width:100%;max-width:1100px;height:min(86vh,760px);display:grid;grid-template-columns:minmax(0,1fr) 340px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#pm .main{overflow:auto;padding:22px 24px;border-right:1px solid var(--line)}
+#pm .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+#pm .hd h2{margin:0;font-size:16px;line-height:1.3}
+#pm .hd small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
+#pm .x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;line-height:1}
+#pm h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+#pm .copy{white-space:pre-wrap;line-height:1.6;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--panel);min-height:90px;margin-bottom:22px}
+#pm .copy.empty{color:var(--mute);font-style:italic}
+#pm mark{background:color-mix(in srgb,var(--gold) 45%,transparent);color:inherit;border-radius:2px;cursor:pointer;padding:0}
+#pm mark.on{outline:2px solid var(--gold)}
+#pm .gfx{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--panel);aspect-ratio:1.91/1;overflow:hidden;cursor:crosshair;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px;font-style:italic}
+#pm .gfx img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+#pm .pin{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--gold);color:#111;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer;font-style:normal}
+#pm .pin.on{outline:3px solid var(--accent)}
+#pm .pin.new{background:var(--accent);color:#fff}
+#pm .feed{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+#pm .feed .fh{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600}
+#pm .feed .fh label{font-weight:400;font-size:12px;color:var(--mute);cursor:pointer}
+#pm .list{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+#pm .hint{color:var(--mute);font-size:12.5px;line-height:1.5}
+#pm .th{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:13px}
+#pm .th.on{border-color:var(--gold)}
+#pm .th.res{opacity:.6}
+#pm .th .q{border-left:3px solid var(--gold);padding-left:8px;color:var(--mute);font-size:12px;margin-bottom:6px;font-style:italic}
+#pm .cm{margin-bottom:8px}
+#pm .cm b{font-size:12.5px}#pm .cm time{color:var(--mute);font-size:11px;margin-left:6px}
+#pm .cm div{white-space:pre-wrap;word-break:break-word;margin-top:2px;line-height:1.45}
+#pm .rp{margin-left:12px;padding-left:10px;border-left:2px solid var(--line)}
+#pm .acts{display:flex;gap:12px;font-size:12px;margin-top:4px}
+#pm .acts button{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font:inherit}
+#pm textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;padding:8px;resize:vertical;min-height:58px}
+#pm .cmp{margin-top:6px}
+#pm .cmp .row{display:flex;gap:8px;margin-top:6px}
+#pm .btn{border:0;border-radius:6px;padding:6px 12px;font-size:12.5px;cursor:pointer;background:var(--accent);color:var(--bg);font-weight:600}
+#pm .btn.ghost{background:none;color:var(--mute);font-weight:400}
+#pm .newc{border-top:1px solid var(--line);padding:12px 14px;background:var(--bg)}
+#selbtn{position:fixed;z-index:300;display:none;background:var(--accent);color:var(--bg);border:0;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+@media (max-width:820px){#pm .box{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 45%;height:94vh}#pm .main{border-right:0;border-bottom:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -202,7 +247,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   <!-- SOCIAL -->
   <div id="v-social" class="hide">
     <div class="bar-row">
-      <button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button>
+      <button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
       <span id="monCount"></span>
     </div>
     <div class="bar-row" id="calKey"></div>
@@ -405,7 +450,7 @@ function boot(DATA){
   function addPost(t,cat){
     if(!t.due)return;
     var k=pkey(t.name); if(seen[k])return; seen[k]=1;
-    (posts[t.due]=posts[t.due]||[]).push({col:cat[1],n:clean(t.name),cat:cat[0]});
+    (posts[t.due]=posts[t.due]||[]).push({id:k+"|"+t.due,due:t.due,col:cat[1],n:clean(t.name),cat:cat[0],copy:t.copy||"",img:t.image||""});
   }
   function addPosts(list,cat){
     list.forEach(function(p){p.tasks.forEach(function(t){if(kind(t.name)==="li")addPost(t,cat)})});
@@ -420,6 +465,11 @@ function boot(DATA){
   var cm=new Date(Date.UTC(mo0.getUTCFullYear(),mo0.getUTCMonth(),1));
   var firstM=new Date(cm), lastM=keys.length?d(keys[keys.length-1]):cm;
   lastM=new Date(Date.UTC(lastM.getUTCFullYear(),lastM.getUTCMonth(),1));
+  /* open on the real current month (from the viewer's clock) and always allow reaching it */
+  var curM=new Date(Date.UTC(now.getFullYear(),now.getMonth(),1));
+  cm=new Date(curM); if(curM<firstM)firstM=new Date(curM); if(curM>lastM)lastM=new Date(curM);
+  var postById={}; Object.keys(posts).forEach(function(k){posts[k].forEach(function(p){postById[p.id]=p})});
+  var ccount={};
   document.getElementById("calKey").innerHTML=[CATS.who,CATS.solving].map(function(c){return '<span class="key"><span class="sw" style="background:'+c[1]+'"></span>'+c[0]+'</span>'}).join("");
   function renderCal(){
     var y=cm.getUTCFullYear(),m=cm.getUTCMonth();
@@ -432,7 +482,7 @@ function boot(DATA){
       if(x.getUTCDay()===0)h+='<div class="wkr">';
       var k=iso(x), out=x.getUTCMonth()!==m, we=x.getUTCDay()===0||x.getUTCDay()===6;
       h+='<div class="day'+(out?" out":"")+(we?" we":"")+(k===todayIso?" today":"")+'"><div class="dn">'+x.getUTCDate()+'</div>';
-      (posts[k]||[]).forEach(function(q){h+='<span class="post" style="--tc:'+q.col+'">'+esc(q.n)+'<small>'+q.cat+'</small></span>';if(!out)count++});
+      (posts[k]||[]).forEach(function(q){var cn=ccount[q.id];h+='<span class="post" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+esc(q.n)+'<small>'+q.cat+'</small></span>';if(!out)count++});
       h+='</div>';
       if(x.getUTCDay()===6)h+='</div>';
     }
@@ -443,6 +493,141 @@ function boot(DATA){
   }
   document.getElementById("prevM").onclick=function(){cm=new Date(Date.UTC(cm.getUTCFullYear(),cm.getUTCMonth()-1,1));renderCal()};
   document.getElementById("nextM").onclick=function(){cm=new Date(Date.UTC(cm.getUTCFullYear(),cm.getUTCMonth()+1,1));renderCal()};
+  document.getElementById("todayM").onclick=function(){cm=new Date(curM);renderCal()};
+  document.getElementById("cal").addEventListener("click",function(e){var t=e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")])openPost(postById[t.getAttribute("data-pid")])});
+  document.getElementById("cal").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){var t=e.target.closest&&e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")]){e.preventDefault();openPost(postById[t.getAttribute("data-pid")])}}});
+
+
+  /* ---------- post popup + comments ---------- */
+  var BB=window.__bbp||{}, sbc=BB.sb;
+  function $e(id){return document.getElementById(id)}
+  function who(em){return (em||"unknown").split("@")[0]}
+  function ago(t){var s=(Date.now()-new Date(t).getTime())/1000;if(s<60)return"just now";if(s<3600)return Math.floor(s/60)+"m ago";if(s<86400)return Math.floor(s/3600)+"h ago";return new Date(t).toLocaleDateString("en-US",{month:"short",day:"numeric"})}
+  async function loadCounts(){
+    if(!sbc)return;
+    var r=await sbc.from("social_comments").select("post_key,resolved,parent_id");
+    if(r.error)return; ccount={};
+    r.data.forEach(function(c){if(!c.parent_id&&!c.resolved)ccount[c.post_key]=(ccount[c.post_key]||0)+1});
+    renderCal();
+  }
+  var cur=null, cms=[], draft=null, selId=null;
+  function openPost(p){
+    cur=p;draft=null;selId=null;
+    $e("pm-title").textContent=p.n.replace(/^(LinkedIn Posts?|Company)\s*:\s*/i,"");
+    $e("pm-sub").textContent=p.cat+" · "+d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"});
+    $e("pm").classList.add("open");$e("pm").setAttribute("aria-hidden","false");
+    refresh();
+  }
+  function closePost(){$e("pm").classList.remove("open");$e("pm").setAttribute("aria-hidden","true");cur=null;$e("selbtn").style.display="none";loadCounts()}
+  async function refresh(){
+    if(!cur)return;
+    var r=await sbc.from("social_comments").select("*").eq("post_key",cur.id).order("created_at");
+    cms=r.error?[]:r.data;
+    if(r.error)$e("pm-list").innerHTML='<div class="hint">Could not load comments: '+esc(r.error.message)+'</div>';
+    draw();
+  }
+  function roots(t){return cms.filter(function(c){return !c.parent_id&&c.target===t})}
+  function drawCopy(){
+    var el=$e("pm-copy"),txt=cur.copy||"";
+    if(!txt){el.className="copy empty";el.textContent="Post copy will appear here once it has been added.";return}
+    el.className="copy";
+    var an=roots("copy").filter(function(c){return c.anchor&&!c.resolved&&c.anchor.end<=txt.length}).sort(function(a,b){return a.anchor.start-b.anchor.start});
+    var h="",pos=0;
+    an.forEach(function(c){var a=c.anchor;if(a.start<pos)return;h+=esc(txt.slice(pos,a.start))+'<mark data-cid="'+c.id+'" class="'+(selId===c.id?"on":"")+'">'+esc(txt.slice(a.start,a.end))+'</mark>';pos=a.end});
+    if(draft&&draft.target==="copy"&&draft.start>=pos){h+=esc(txt.slice(pos,draft.start))+'<mark class="on">'+esc(txt.slice(draft.start,draft.end))+'</mark>';pos=draft.end}
+    el.innerHTML=h+esc(txt.slice(pos));
+  }
+  function drawGfx(){
+    var el=$e("pm-gfx");
+    var h=cur.img?'<img alt="Post graphic" src="'+esc(cur.img).replace(/"/g,"&quot;")+'">':'Graphic will appear here once it has been added. Click to drop a comment pin.';
+    var n=0;
+    roots("graphic").forEach(function(c){if(c.anchor&&!c.resolved){n++;h+='<span class="pin'+(selId===c.id?" on":"")+'" data-cid="'+c.id+'" style="left:'+c.anchor.x+'%;top:'+c.anchor.y+'%">'+n+'</span>'}});
+    if(draft&&draft.target==="graphic")h+='<span class="pin new" style="left:'+draft.x+'%;top:'+draft.y+'%">+</span>';
+    el.innerHTML=h;
+  }
+  function cmHtml(c){return '<div class="cm"><b>'+esc(who(c.author_email))+'</b><time>'+ago(c.created_at)+'</time><div>'+esc(c.body)+'</div></div>'}
+  function drawFeed(){
+    var showRes=$e("pm-res").checked,h="",pinN=0;
+    var all=roots("copy").concat(roots("graphic")).sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at)});
+    var pn={};roots("graphic").forEach(function(c){if(!c.resolved&&c.anchor)pn[c.id]=++pinN});
+    all.forEach(function(c){
+      if(c.resolved&&!showRes)return;
+      var reps=cms.filter(function(x){return x.parent_id===c.id});
+      var q=c.target==="copy"&&c.anchor?'<div class="q">“'+esc(c.anchor.quote||"")+'”</div>':(c.target==="graphic"?'<div class="q">'+(pn[c.id]?"Pin "+pn[c.id]+" on graphic":"Graphic")+'</div>':"");
+      h+='<div class="th'+(selId===c.id?" on":"")+(c.resolved?" res":"")+'" data-cid="'+c.id+'">'+q+cmHtml(c)+reps.map(function(r){return '<div class="rp">'+cmHtml(r)+'</div>'}).join("")+
+        '<div class="acts"><button data-act="reply" data-id="'+c.id+'">Reply</button><button data-act="res" data-id="'+c.id+'">'+(c.resolved?"Reopen":"Resolve")+'</button></div>'+
+        (c.resolved&&c.resolved_by?'<div class="hint" style="margin-top:4px">Resolved by '+esc(who(c.resolved_by))+'</div>':'')+
+        '<div class="cmp" id="rp-'+c.id+'" style="display:none"><textarea placeholder="Write a reply"></textarea><div class="row"><button class="btn" data-act="sendreply" data-id="'+c.id+'">Reply</button><button class="btn ghost" data-act="cancelreply" data-id="'+c.id+'">Cancel</button></div></div></div>';
+    });
+    $e("pm-list").innerHTML=h||'<div class="hint">No comments yet. Select text in the post copy, or click the graphic, to start a comment.</div>';
+    var nc=$e("pm-new");
+    if(draft){
+      nc.style.display="block";
+      nc.innerHTML=(draft.target==="copy"?'<div class="q hint" style="border-left:3px solid var(--gold);padding-left:8px;margin-bottom:6px;font-style:italic">“'+esc(draft.quote)+'”</div>':'<div class="hint" style="margin-bottom:6px">Comment on the graphic</div>')+
+        '<textarea id="nc-t" placeholder="Add a comment"></textarea><div class="row" style="display:flex;gap:8px;margin-top:6px"><button class="btn" data-act="post">Comment</button><button class="btn ghost" data-act="cancel">Cancel</button></div>';
+      var ta=$e("nc-t");if(ta)ta.focus();
+    }else{nc.style.display="none";nc.innerHTML=""}
+  }
+  function draw(){drawCopy();drawGfx();drawFeed()}
+  async function addComment(row){
+    var r=await sbc.from("social_comments").insert(Object.assign({post_key:cur.id},row));
+    if(r.error){alert("Could not save comment: "+r.error.message);return false}
+    return true;
+  }
+  $e("pm-x").onclick=closePost;
+  $e("pm").addEventListener("mousedown",function(e){if(e.target===$e("pm"))closePost()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&cur)closePost()});
+  $e("pm-res").onchange=drawFeed;
+  function selectC(id){selId=id;draw();var t=$e("pm-list").querySelector('[data-cid="'+id+'"]');if(t)t.scrollIntoView({block:"nearest"})}
+  $e("pm-copy").addEventListener("click",function(e){var m=e.target.closest("mark[data-cid]");if(m)selectC(m.getAttribute("data-cid"))});
+  $e("pm-gfx").addEventListener("click",function(e){
+    var pin=e.target.closest(".pin[data-cid]");if(pin){e.stopPropagation();selectC(pin.getAttribute("data-cid"));return}
+    var rc=this.getBoundingClientRect();
+    draft={target:"graphic",x:Math.round((e.clientX-rc.left)/rc.width*1000)/10,y:Math.round((e.clientY-rc.top)/rc.height*1000)/10};
+    selId=null;draw();
+  });
+  /* text selection in the copy -> floating Comment button */
+  var selInfo=null;
+  function offsetIn(root,node,off){var r=document.createRange();r.selectNodeContents(root);r.setEnd(node,off);return r.toString().length}
+  document.addEventListener("selectionchange",function(){
+    var sel=getSelection(),b=$e("selbtn"),cp=$e("pm-copy");
+    if(!cur||!sel||sel.isCollapsed||!sel.rangeCount||!cp.contains(sel.anchorNode)||!cp.contains(sel.focusNode)||cp.classList.contains("empty")){b.style.display="none";selInfo=null;return}
+    var rg=sel.getRangeAt(0),a=offsetIn(cp,rg.startContainer,rg.startOffset),z=offsetIn(cp,rg.endContainer,rg.endOffset);
+    if(z<=a){b.style.display="none";return}
+    selInfo={start:a,end:z,quote:cur.copy.slice(a,z)};
+    var rc=rg.getBoundingClientRect();b.style.left=Math.max(8,rc.left)+"px";b.style.top=Math.max(8,rc.top-34)+"px";b.style.display="block";
+  });
+  $e("selbtn").addEventListener("mousedown",function(e){e.preventDefault()});
+  $e("selbtn").addEventListener("click",function(){
+    if(!selInfo)return;
+    draft={target:"copy",start:selInfo.start,end:selInfo.end,quote:selInfo.quote};selId=null;
+    getSelection().removeAllRanges();this.style.display="none";draw();
+  });
+  $e("pm").addEventListener("click",async function(e){
+    var b=e.target.closest("button[data-act]");if(!b)return;
+    var act=b.getAttribute("data-act"),id=b.getAttribute("data-id");
+    if(act==="cancel"){draft=null;draw()}
+    else if(act==="post"){
+      var t=$e("nc-t").value.trim();if(!t||!draft)return;
+      b.disabled=true;
+      var row=draft.target==="copy"?{target:"copy",anchor:{start:draft.start,end:draft.end,quote:draft.quote},body:t}:{target:"graphic",anchor:{x:draft.x,y:draft.y},body:t};
+      if(await addComment(row)){draft=null;await refresh();loadCounts()}else b.disabled=false;
+    }
+    else if(act==="reply"){var f=$e("rp-"+id);f.style.display="block";f.querySelector("textarea").focus()}
+    else if(act==="cancelreply"){$e("rp-"+id).style.display="none"}
+    else if(act==="sendreply"){
+      var ta=$e("rp-"+id).querySelector("textarea"),tx=ta.value.trim();if(!tx)return;
+      var parent=cms.filter(function(c){return c.id===id})[0];b.disabled=true;
+      if(await addComment({target:parent.target,body:tx,parent_id:id}))await refresh();else b.disabled=false;
+    }
+    else if(act==="res"){
+      var c=cms.filter(function(x){return x.id===id})[0],res=!c.resolved;
+      var r=await sbc.from("social_comments").update({resolved:res,resolved_by:res?BB.email:null,resolved_at:res?new Date().toISOString():null}).eq("id",id);
+      if(r.error){alert("Could not update: "+r.error.message);return}
+      await refresh();loadCounts();
+    }
+  });
+  loadCounts();
 
   /* ---------- footer ---------- */
   document.getElementById("foot").innerHTML='';
@@ -461,6 +646,17 @@ function boot(DATA){
 })();
 }
 </script>
+<div id="pm" aria-hidden="true"><div class="box" role="dialog" aria-modal="true">
+<div class="main">
+<div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></div>
+<h3>Post Copy</h3><div class="copy" id="pm-copy"></div>
+<div class="gfx" id="pm-gfx"></div>
+</div>
+<div class="feed"><div class="fh"><span>Comments</span><label><input type="checkbox" id="pm-res"> Show resolved</label></div>
+<div class="list" id="pm-list"></div>
+<div class="newc" id="pm-new" style="display:none"></div></div>
+</div></div>
+<button id="selbtn" type="button">Comment</button>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
@@ -512,6 +708,8 @@ async function verify(code,msgId){
 async function loadData(){
   var r=await sb.from("snapshots").select("data").order("generated_at",{ascending:false}).limit(1).maybeSingle();
   if(r.error||!r.data){show("login");msg("m-login",r.error?r.error.message:"No calendar data has been published yet.");return}
+  var u=await sb.auth.getUser();
+  window.__bbp={sb:sb,email:(u.data&&u.data.user&&u.data.user.email)||"",uid:(u.data&&u.data.user&&u.data.user.id)||""};
   $("auth").style.display="none";$("signout").style.display="block";
   boot(r.data.data);
 }
