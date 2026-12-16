@@ -630,23 +630,38 @@ function boot(DATA){
   }
   function xe(v){return String(v==null?"":v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
   function colName(n){var s="";n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
-  function xlsxBlob(rows,widths,sheet){
+  function xlsxBlob(rows,widths,sheet,images,heights){
+    images=images||[];heights=heights||{};
     var sd=rows.map(function(r,ri){
-      return '<row r="'+(ri+1)+'">'+r.map(function(v,ci){
+      var ht=heights[ri];
+      return '<row r="'+(ri+1)+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>'+r.map(function(v,ci){
         var ref=colName(ci)+(ri+1),st=ri===0?1:2;
         return typeof v==="number"?'<c r="'+ref+'" s="'+st+'"><v>'+v+'</v></c>':'<c r="'+ref+'" s="'+st+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>';
       }).join("")+'</row>';
     }).join("");
     var H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
     var NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
-    return zipStore([
-      {name:"[Content_Types].xml",data:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
-      {name:"_rels/.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
-      {name:"xl/workbook.xml",data:H+'<workbook '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+xe(sheet||"Posts")+'" sheetId="1" r:id="rId1"/></sheets></workbook>'},
-      {name:"xl/_rels/workbook.xml.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
-      {name:"xl/styles.xml",data:H+'<styleSheet '+NS+'><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF103F57"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'},
-      {name:"xl/worksheets/sheet1.xml",data:H+'<worksheet '+NS+'><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join("")+'</cols><sheetData>'+sd+'</sheetData></worksheet>'}
-    ]);
+    var RNS='xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    var hasImg=images.length>0,files=[];
+    files.push({name:"[Content_Types].xml",data:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+(hasImg?'<Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':'')+'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'});
+    files.push({name:"_rels/.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'});
+    files.push({name:"xl/workbook.xml",data:H+'<workbook '+NS+' '+RNS+'><sheets><sheet name="'+xe(sheet||"Posts")+'" sheetId="1" r:id="rId1"/></sheets></workbook>'});
+    files.push({name:"xl/_rels/workbook.xml.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'});
+    files.push({name:"xl/styles.xml",data:H+'<styleSheet '+NS+'><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF103F57"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'});
+    files.push({name:"xl/worksheets/sheet1.xml",data:H+'<worksheet '+NS+' '+RNS+'><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join("")+'</cols><sheetData>'+sd+'</sheetData>'+(hasImg?'<drawing r:id="rId1"/>':'')+'</worksheet>'});
+    if(hasImg){
+      files.push({name:"xl/worksheets/_rels/sheet1.xml.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>'});
+      var drels="",dx="";
+      images.forEach(function(im,k){
+        var n=k+1,nm="image"+n+"."+im.ext;
+        files.push({name:"xl/media/"+nm,data:im.data});
+        drels+='<Relationship Id="rId'+n+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/'+nm+'"/>';
+        dx+='<xdr:oneCellAnchor><xdr:from><xdr:col>'+im.col+'</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>'+im.row+'</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="'+im.cx+'" cy="'+im.cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'+(n+1)+'" name="Graphic '+n+'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId'+n+'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+im.cx+'" cy="'+im.cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
+      });
+      files.push({name:"xl/drawings/_rels/drawing1.xml.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+drels+'</Relationships>'});
+      files.push({name:"xl/drawings/drawing1.xml",data:H+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '+RNS+'>'+dx+'</xdr:wsDr>'});
+    }
+    return zipStore(files);
   }
   /* copy HTML (already sanitized) -> Word paragraphs */
   function docxParas(html,addLink){
@@ -735,14 +750,35 @@ function boot(DATA){
     if(!list.length){alert("No posts are marked Ready for Client Review in "+label+".");return}
     btn.disabled=true;var old=btn.textContent;btn.textContent="Exporting…";
     try{
-      var ids=list.map(function(p){return p.id}),copy={},gcount={},rev={},open={};
+      var ids=list.map(function(p){return p.id}),copy={},gfx={},rev={},open={};
       var r1=await sbc.from("post_copy").select("post_key,copy").in("post_key",ids);if(r1.data)r1.data.forEach(function(x){copy[x.post_key]=x.copy});
-      var r2=await sbc.from("post_graphics").select("post_key").in("post_key",ids);if(r2.data)r2.data.forEach(function(x){gcount[x.post_key]=(gcount[x.post_key]||0)+1});
+      var r2=await sbc.from("post_graphics").select("post_key,path,position,created_at").in("post_key",ids).order("position").order("created_at");if(r2.data)r2.data.forEach(function(x){(gfx[x.post_key]=gfx[x.post_key]||[]).push(x)});
       var r3=await sbc.from("post_reviews").select("post_key,email,decision").in("post_key",ids);if(r3.data)r3.data.forEach(function(x){(rev[x.post_key]=rev[x.post_key]||[]).push(who(x.email)+": "+(x.decision==="approved"?"Approved":"Needs changes"))});
       var r4=await sbc.from("social_comments").select("post_key,resolved,parent_id").in("post_key",ids);if(r4.data)r4.data.forEach(function(x){if(!x.parent_id&&!x.resolved)open[x.post_key]=(open[x.post_key]||0)+1});
-      var rows=[["Post date","Day","Post","Category","Status","Post copy","Graphics","Reviewer decisions","Open comments"]];
-      list.forEach(function(p){rows.push([p.due,d(p.due).toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"}),p.n,p.cat,"Ready for client review",plainCopy(copy[p.id]),gcount[p.id]||0,(rev[p.id]||[]).join("; "),open[p.id]||0])});
-      saveBlob(xlsxBlob(rows,[12,12,38,18,22,70,10,30,14],label),"bbp-posts-for-review-"+pre.slice(0,-1)+".xlsx");
+      /* graphics go into cells: one column per carousel slide, row sized to fit */
+      var maxSl=0;list.forEach(function(p){maxSl=Math.max(maxSl,Math.min(6,(gfx[p.id]||[]).length))});
+      var allPaths=[];list.forEach(function(p){(gfx[p.id]||[]).slice(0,6).forEach(function(g){allPaths.push(g.path)})});
+      var urlOf={};
+      if(allPaths.length){var us=await sbc.storage.from("post-graphics").createSignedUrls(allPaths,600);(us.data||[]).forEach(function(u,k){urlOf[allPaths[k]]=u&&u.signedUrl})}
+      var head=["Post date","Day","Post","Category","Status","Post copy","Reviewer decisions","Open comments"],base=head.length;
+      for(var gi=1;gi<=maxSl;gi++)head.push(maxSl>1?"Graphic "+gi:"Graphic");
+      var rows=[head],images=[],heights={},MAXW=260,MAXH=190;
+      for(var li=0;li<list.length;li++){
+        var p=list[li],rowIdx=rows.length,dd=d(p.due);
+        rows.push([p.due,dd.toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"}),p.n,p.cat,"Ready for client review",plainCopy(copy[p.id]),(rev[p.id]||[]).join("; "),open[p.id]||0].concat(new Array(maxSl).fill("")));
+        var gl=(gfx[p.id]||[]).slice(0,6),rowH=0;
+        for(var gk=0;gk<gl.length;gk++){
+          var url=urlOf[gl[gk].path],blob=null;
+          if(url){try{var rs=await fetch(url);if(rs.ok)blob=await rs.blob()}catch(_){}}
+          if(!blob){rows[rowIdx][base+gk]="(could not load image)";continue}
+          var sz=await imgSize(blob),sc=Math.min(1,MAXW/sz[0],MAXH/sz[1]),pw=Math.round(sz[0]*sc),ph=Math.round(sz[1]*sc),isPng=/png/i.test(blob.type);
+          images.push({row:rowIdx,col:base+gk,cx:pw*9525,cy:ph*9525,ext:isPng?"png":"jpg",data:new Uint8Array(await blob.arrayBuffer())});
+          rowH=Math.max(rowH,ph);
+        }
+        if(rowH)heights[rowIdx]=Math.max(60,Math.round((rowH+8)*0.75));
+      }
+      var widths=[12,12,38,18,22,60,28,14];for(var wi=0;wi<maxSl;wi++)widths.push(40);
+      saveBlob(xlsxBlob(rows,widths,label,images,heights),"bbp-posts-for-review-"+pre.slice(0,-1)+".xlsx");
     }catch(e){alert("Could not export: "+(e.message||e))}
     btn.disabled=false;btn.textContent=old;
   };
