@@ -143,6 +143,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 .post{cursor:pointer}.post:hover{outline-color:var(--ink)}
 .post .cb{float:right;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 5px;margin-left:4px}
 #todayM{margin-left:8px}
+#exportM{margin-left:auto}
 .socwrap{display:flex;gap:16px;align-items:flex-start}
 .calcol{flex:1;min-width:0}
 #planned{width:250px;flex:none;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel)}
@@ -309,7 +310,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   <div id="v-social" class="hide">
     <div class="bar-row">
       <button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
-      <span id="monCount"></span><select id="stFilter" aria-label="Filter by status"></select>
+      <span id="monCount"></span><select id="stFilter" aria-label="Filter by status"></select><button id="exportM" type="button" title="Download this month's posts that are ready for review">Export for review</button>
     </div>
     <div class="bar-row" id="calKey"></div>
     <div class="socwrap"><div class="calcol"><div class="cal" id="cal"></div></div><aside id="planned"></aside></div>
@@ -603,6 +604,35 @@ function boot(DATA){
     if(!rv.error)rv.data.forEach(function(x){var o=rcount[x.post_key]||(rcount[x.post_key]={a:0,c:0});if(x.decision==="approved")o.a++;else o.c++});
     renderCal();
   }
+  function csvCell(v){v=v==null?"":String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+  function plainCopy(c){
+    var h=toHtml(c||"");if(!h)return "";
+    var box=document.createElement("div");box.innerHTML=h.replace(/<\/(p|li)>/gi,"</$1>\n").replace(/<br\s*\/?>/gi,"\n").replace(/<li>/gi,"\u2022 ");
+    return (box.textContent||"").replace(/\n{3,}/g,"\n\n").trim();
+  }
+  $e("exportM").onclick=async function(){
+    var btn=this,y=cm.getUTCFullYear(),m=cm.getUTCMonth(),pre=y+"-"+("0"+(m+1)).slice(-2)+"-";
+    var list=[];Object.keys(posts).sort().forEach(function(k){if(k.indexOf(pre)===0)posts[k].forEach(function(p){var so=stOf(p);if(so&&so[0]==="Ready for client review")list.push(p)})});
+    var label=cm.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
+    if(!list.length){alert("No posts are marked Ready for Client Review in "+label+".");return}
+    btn.disabled=true;var old=btn.textContent;btn.textContent="Exporting\u2026";
+    try{
+      var ids=list.map(function(p){return p.id}),copy={},gcount={},rev={},open={};
+      var r1=await sbc.from("post_copy").select("post_key,copy").in("post_key",ids);if(r1.data)r1.data.forEach(function(x){copy[x.post_key]=x.copy});
+      var r2=await sbc.from("post_graphics").select("post_key").in("post_key",ids);if(r2.data)r2.data.forEach(function(x){gcount[x.post_key]=(gcount[x.post_key]||0)+1});
+      var r3=await sbc.from("post_reviews").select("post_key,email,decision").in("post_key",ids);if(r3.data)r3.data.forEach(function(x){(rev[x.post_key]=rev[x.post_key]||[]).push(who(x.email)+": "+(x.decision==="approved"?"Approved":"Needs changes"))});
+      var r4=await sbc.from("social_comments").select("post_key,resolved,parent_id").in("post_key",ids);if(r4.data)r4.data.forEach(function(x){if(!x.parent_id&&!x.resolved)open[x.post_key]=(open[x.post_key]||0)+1});
+      var rows=[["Post date","Day","Post","Category","Status","Post copy","Graphics","Reviewer decisions","Open comments"]];
+      list.forEach(function(p){
+        var dd=d(p.due);
+        rows.push([p.due,dd.toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"}),p.n,p.cat,"Ready for client review",plainCopy(copy[p.id]),gcount[p.id]||0,(rev[p.id]||[]).join("; "),open[p.id]||0]);
+      });
+      var csv="\uFEFF"+rows.map(function(r){return r.map(csvCell).join(",")}).join("\r\n");
+      var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+      a.download="bbp-posts-for-review-"+pre.slice(0,-1)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+    }catch(e){alert("Could not export: "+(e.message||e))}
+    btn.disabled=false;btn.textContent=old;
+  };
   var cur=null, cms=[], draft=null, selId=null;
   var canEdit=false,editing=false,dirty=false,revs=[],rcount={};
   async function loadRevs(){
