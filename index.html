@@ -621,7 +621,7 @@ function boot(DATA){
   }
   if(sbc)sbc.from("copy_editors").select("user_id").maybeSingle().then(function(r){canEdit=!!(r.data&&r.data.user_id)});
   async function loadContent(p){
-    var r=await Promise.all([sbc.from("post_copy").select("copy,updated_by,updated_at").eq("post_key",p.id).maybeSingle(),sbc.from("post_graphics").select("id,path,position,uploaded_by,created_at").eq("post_key",p.id).order("position").order("created_at")]);
+    var r=await Promise.all([sbc.from("post_copy").select("copy,updated_by,updated_at").eq("post_key",p.id).maybeSingle(),sbc.from("post_graphics").select("id,path,orig_path,position,uploaded_by,created_at").eq("post_key",p.id).order("position").order("created_at")]);
     p.hasCopyRow=!!(r[0].data);
     if(r[0].data){p.copy=r[0].data.copy;p.copyBy=r[0].data.updated_by;p.copyAt=r[0].data.updated_at}
     var gl=(r[1].data||[]).slice();p.gfx=gl;
@@ -877,7 +877,10 @@ function boot(DATA){
         var path=p.id+"/"+Date.now()+"-"+i+".jpg";
         var up=await sbc.storage.from("post-graphics").upload(path,blob,{contentType:"image/jpeg"});
         if(up.error)throw up.error;
-        var q=await sbc.from("post_graphics").insert({post_key:p.id,path:path,position:++pos});
+        var oext=((f.name.match(/\.(\w{2,5})$/)||[0,""])[1]||(f.type.split("/")[1]||"img")).toLowerCase();
+        var opath=p.id+"/"+Date.now()+"-"+i+"-original."+oext,ou=await sbc.storage.from("post-graphics").upload(opath,f,{contentType:f.type});
+        if(ou.error){if(/size|large|exceed/i.test(ou.error.message||"")||ou.error.statusCode==413)opath=null;else throw ou.error}
+        var q=await sbc.from("post_graphics").insert({post_key:p.id,path:path,orig_path:opath,position:++pos});
         if(q.error)throw q.error;
       }
     }catch(e){alert("Could not upload: "+(e.message||e))}
@@ -886,9 +889,9 @@ function boot(DATA){
   }
   $e("gfx-dl").onclick=async function(){
     var p=cur,g=p&&p.gfx&&p.gfx[slide];if(!g)return;
-    var ext=(g.path.match(/\.(\w+)$/)||[0,"jpg"])[1];
+    var src=g.orig_path||g.path,ext=(src.match(/\.(\w+)$/)||[0,"jpg"])[1];
     var name=(clean(p.n||"post").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"graphic")+((p.gfx.length>1)?"-"+(slide+1):"")+"."+ext;
-    var r=await sbc.storage.from("post-graphics").createSignedUrl(g.path,120,{download:name});
+    var r=await sbc.storage.from("post-graphics").createSignedUrl(src,120,{download:name});
     if(r.error){alert("Could not download: "+r.error.message);return}
     var a=document.createElement("a");a.href=r.data.signedUrl;a.download=name;document.body.appendChild(a);a.click();a.remove();
   };
@@ -896,7 +899,7 @@ function boot(DATA){
     var p=cur,g=p.gfx&&p.gfx[slide];if(!g||!confirm("Remove this image? Comment pins on it will be removed from the graphic."))return;
     var q=await sbc.from("post_graphics").delete().eq("id",g.id);
     if(q.error){alert("Could not remove: "+q.error.message);return}
-    try{await sbc.storage.from("post-graphics").remove([g.path])}catch(_){}
+    try{await sbc.storage.from("post-graphics").remove([g.path].concat(g.orig_path?[g.orig_path]:[]))}catch(_){}
     await loadContent(p);if(cur===p){draw()}
   };
   $e("pm-thumbs").addEventListener("click",async function(e){
