@@ -164,6 +164,8 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .gfx.has{aspect-ratio:auto;display:block;cursor:crosshair}
 #pm .gfx.has img{width:100%;height:auto;display:block}
 #pm .gfx.busy{opacity:.6}
+#pm .gfx.up{aspect-ratio:auto;min-height:130px;border-style:dashed;cursor:pointer;color:var(--accent);font-style:normal;font-weight:600;font-size:14px}
+#pm .gfx.up:hover{background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 #pm .copy.ed{padding:0;background:var(--bg);white-space:normal}
 #pm .copy.ed textarea{display:block;border:0;border-radius:8px;min-height:150px;margin:0;padding:14px;line-height:1.6;font-size:14px;outline:none}
 #pm .copy.ed:focus-within{border-color:var(--accent)}
@@ -607,7 +609,9 @@ function boot(DATA){
   }
   function drawGfx(){
     var el=$e("pm-gfx");
-    var src=cur.imgUrl||cur.img;el.className="gfx"+(src?" has":"");
+    var src=cur.imgUrl||cur.img;el.className="gfx"+(src?" has":" up");
+    $e("gen-gfx").style.display=src?"":"none";$e("gfx-up").style.display=src?"":"none";
+    if(!src){el.innerHTML="\u2191 Upload graphic";$e("pm-gmeta").textContent="";return}
     $e("gfx-up-t").textContent=src?"Replace":"Upload";
     $e("pm-gmeta").textContent=cur.imgBy?"Uploaded by "+who(cur.imgBy)+" \u00b7 "+ago(cur.imgAt):"";
     var h=src?'<img alt="Post graphic" src="'+esc(src).replace(/"/g,"&quot;")+'">':'Graphic will appear here once it has been added. Click to drop a comment pin.';
@@ -689,6 +693,7 @@ function boot(DATA){
   function selectC(id){selId=id;draw();var t=$e("pm-list").querySelector('[data-cid="'+id+'"]');if(t)t.scrollIntoView({block:"nearest"})}
   $e("pm-copy").addEventListener("click",function(e){var m=e.target.closest("mark[data-cid]");if(m)selectC(m.getAttribute("data-cid"))});
   $e("pm-gfx").addEventListener("click",function(e){
+    if(!(cur.imgUrl||cur.img)){$e("gfx-file").click();return}
     var pin=e.target.closest(".pin[data-cid]");if(pin){e.stopPropagation();selectC(pin.getAttribute("data-cid"));return}
     var rc=this.getBoundingClientRect();
     draft={target:"graphic",x:Math.round((e.clientX-rc.left)/rc.width*1000)/10,y:Math.round((e.clientY-rc.top)/rc.height*1000)/10};
