@@ -628,6 +628,8 @@ function boot(DATA){
   document.getElementById("prevM").onclick=function(){cm=new Date(Date.UTC(cm.getUTCFullYear(),cm.getUTCMonth()-1,1));renderCal()};
   document.getElementById("nextM").onclick=function(){cm=new Date(Date.UTC(cm.getUTCFullYear(),cm.getUTCMonth()+1,1));renderCal()};
   document.getElementById("todayM").onclick=function(){cm=new Date(curM);renderCal()};
+  function prefetch(e){var t=e.target.closest&&e.target.closest(".post[data-pid]");if(t&&sbc&&postById[t.getAttribute("data-pid")])warm(postById[t.getAttribute("data-pid")])}
+  ["cal","planned"].forEach(function(id){var el=document.getElementById(id);["pointerover","focusin","touchstart"].forEach(function(ev){el.addEventListener(ev,prefetch,{passive:true})})});
   document.getElementById("planned").addEventListener("click",function(e){var t=e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")])openPost(postById[t.getAttribute("data-pid")])});
   document.getElementById("cal").addEventListener("click",function(e){var t=e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")])openPost(postById[t.getAttribute("data-pid")])});
   document.getElementById("cal").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){var t=e.target.closest&&e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")]){e.preventDefault();openPost(postById[t.getAttribute("data-pid")])}}});
@@ -844,15 +846,41 @@ function boot(DATA){
     p.hasCopyRow=!!(r[0].data);
     if(r[0].data){p.copy=r[0].data.copy;p.copyBy=r[0].data.updated_by;p.copyAt=r[0].data.updated_at}
     var gl=(r[1].data||[]).slice();p.gfx=gl;
-    if(gl.length){var us=await sbc.storage.from("post-graphics").createSignedUrls(gl.map(function(g){return g.path}),3600);
-      gl.forEach(function(g,k){var u=us.data&&us.data[k];g.url=u&&u.signedUrl?u.signedUrl:""})}
+    var now=Date.now(),need=gl.filter(function(g){var c=URLC[g.path];return !(c&&c.exp>now)});
+    if(need.length){var us=await sbc.storage.from("post-graphics").createSignedUrls(need.map(function(g){return g.path}),3600);
+      need.forEach(function(g,k){var u=us.data&&us.data[k];if(u&&u.signedUrl)URLC[g.path]={url:u.signedUrl,exp:now+3300000}})}
+    gl.forEach(function(g){var c=URLC[g.path];g.url=c?c.url:""});
+  }
+  var URLC={};
+  /* load everything a popup needs in parallel; hover warms it so the click feels instant */
+  function warm(p){
+    if(p._w&&Date.now()-p._wt<20000)return p._w;
+    p._wt=Date.now();
+    p._w=Promise.all([
+      loadContent(p).catch(function(){}),
+      sbc.from("social_comments").select("*").eq("post_key",p.id).order("created_at").then(function(r){p._cms=r},function(){}),
+      sbc.from("post_reviews").select("*").eq("post_key",p.id).then(function(r){p._revs=r},function(){})
+    ]);
+    return p._w;
+  }
+  function applyWarm(p){
+    if(cur!==p)return;
+    if(p._cms){cms=p._cms.error?[]:p._cms.data;if(p._cms.error)$e("pm-list").innerHTML='<div class="hint">Could not load comments: '+esc(p._cms.error.message)+'</div>'}
+    if(p._revs){revs=p._revs.error?[]:p._revs.data}
+    draw();drawRev();
   }
   function openPost(p){
     cur=p;draft=null;selId=null;editing=false;dirty=false;slide=0;revs=[];$e("pm-copy").innerHTML="";
     $e("pm-title").textContent=p.n.replace(/^(LinkedIn Posts?|Company)\s*:\s*/i,"");
     $e("pm-sub").innerHTML=esc(p.cat+" · "+(p.due?d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}):"Date not set yet"))+(stOf(p)?'<span class="stpill" style="--sc:'+stOf(p)[1]+'">'+stOf(p)[0]+'</span>':"");
     $e("pm").classList.add("open");$e("pm").setAttribute("aria-hidden","false");
-    loadContent(p).catch(function(){}).then(function(){if(cur===p){refresh();loadRevs()}});
+    if(p._w&&p._cms){cms=p._cms.error?[]:p._cms.data;revs=p._revs&&!p._revs.error?p._revs.data:[];draw();drawRev()}
+    var fresh=p._w&&Date.now()-p._wt<20000;
+    (fresh?p._w:(p._w=null,warm(p))).then(function(){
+      if(cur!==p)return;
+      var a=document.activeElement;if(p._shown&&a&&$e("pm").contains(a)&&/^(TEXTAREA|INPUT)$/.test(a.tagName)||dirty)return;
+      p._shown=true;applyWarm(p);
+    });
   }
   function closePost(){if(dirty&&cur)saveCopy(cur);$e("pm").classList.remove("open");$e("pm").setAttribute("aria-hidden","true");cur=null;$e("selbtn").style.display="none";loadCounts()}
   async function refresh(){
