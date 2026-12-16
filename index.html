@@ -318,12 +318,12 @@ function boot(DATA){
   document.getElementById("gen").textContent=new Date(DATA.generated).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
 
   function kind(n){
-    if(/^\[LinkedIn\]/i.test(n)) return "li";
+    if(/^(\[LinkedIn\]|LI:)/i.test(n)) return "li";
     if(/^\[Review\]/i.test(n)) return "rev";
     if(/^\[Web\]\s*Publish/i.test(n)) return "pub";
     return "web";
   }
-  function clean(n){return n.replace(/^\[[^\]]+\]\s*/,"")}
+  function clean(n){return n.replace(/^\[[^\]]+\]\s*/,"").replace(/^LI:\s*/i,"")}
 
   /* ---------- build content model ---------- */
   var hub=null, topics=[], solo=[];
