@@ -462,6 +462,7 @@ function boot(DATA){
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 (function(){
 var SUPABASE_URL="https://suhubnlcofynxpjfmitq.supabase.co";
@@ -489,9 +490,13 @@ async function afterAuth(){
   var e=await sb.auth.mfa.enroll({factorType:"totp"});
   if(e.error){show("login");msg("m-login",e.error.message);return}
   factorId=e.data.id;
-  var q=e.data.totp.qr_code||"";
-  if(q.indexOf("data:image/svg+xml")===0){var comma=q.indexOf(",");q=q.slice(comma+1);try{q=decodeURIComponent(q)}catch(_){}}
-  $("qr").innerHTML=q.indexOf("<svg")>=0?q:"";
+  var qrOk=false;
+  try{
+    var qr=qrcode(0,"M");qr.addData(e.data.totp.uri);qr.make();
+    $("qr").innerHTML=qr.createSvgTag({cellSize:6,margin:4,scalable:true});
+    qrOk=true;
+  }catch(_){}
+  if(!qrOk){$("qr").innerHTML=""}
   $("secret").textContent=e.data.totp.secret;
   show("enroll");
 }
