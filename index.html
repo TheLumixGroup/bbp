@@ -154,7 +154,19 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 @media (max-width:900px){.socwrap{flex-direction:column}#planned{width:auto;align-self:stretch}}
 .post .sd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline;background:var(--sc,#999)}
 .stpill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--sc) 22%,transparent);border:1px solid var(--sc);color:var(--ink);margin-left:8px;vertical-align:middle}
-#stFilter{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin-left:auto}
+.fwrap{position:relative;display:inline-block}
+#fBtn{display:inline-flex;align-items:center;gap:5px}
+#fBtn.on{border-color:var(--accent);color:var(--accent)}
+#fN{font-size:10px;background:var(--accent);color:var(--bg);border-radius:9px;padding:0 5px;line-height:15px;font-weight:700}
+.fpop{position:absolute;top:100%;left:0;margin-top:6px;z-index:40;min-width:210px;padding:10px 12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:12.5px;color:var(--ink)}
+.fpop[hidden]{display:none}
+.fpop .fh2{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:700;margin:8px 0 4px}
+.fpop .fh2:first-child{margin-top:0}
+.fpop label{display:flex;align-items:center;gap:7px;padding:3px 0;cursor:pointer}
+.fpop .fd{width:9px;height:9px;border-radius:50%;display:inline-block}
+.fpop #fClear{margin-top:10px;width:100%;font:inherit;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+.post .eb{display:block;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);font-weight:700;margin-bottom:1px}
+.post.nc{cursor:default}.post.nc:hover{outline-color:color-mix(in srgb,var(--ink) 14%,transparent)}
 .post.dim{opacity:.25}
 #pm{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:20px}
 #pm.open{display:flex}
@@ -284,7 +296,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 
   <div class="tabs" role="tablist">
     <button class="tab on" data-v="content">Content</button>
-    <button class="tab" data-v="social">Social calendar</button>
+    <button class="tab" data-v="social">Editorial calendar</button>
     <button class="tab" data-v="dev">Content In Development</button>
   </div>
 
@@ -312,8 +324,8 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   <!-- SOCIAL -->
   <div id="v-social" class="hide">
     <div class="bar-row">
-      <button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
-      <span id="monCount"></span><select id="stFilter" aria-label="Filter by status"></select><button id="exportM" type="button" title="Download this month's posts that are ready for review">Export for review (Excel)</button>
+      <span class="fwrap"><button id="fBtn" type="button" title="Filter" aria-label="Filter" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><b id="fN"></b></button><div id="fPop" class="fpop" hidden></div></span><button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
+      <span id="monCount"></span><button id="exportM" type="button" title="Download this month's posts that are ready for review">Export for review (Excel)</button>
     </div>
     <div class="bar-row" id="calKey"></div>
     <div class="socwrap"><div class="calcol"><div class="cal" id="cal"></div></div><aside id="planned"></aside></div>
@@ -512,17 +524,23 @@ function boot(DATA){
   var posts={};
   var seen={};
   function pkey(n){return clean(n).toLowerCase().replace(/^(linkedin post|company)\s*:\s*/,"").replace(/[^a-z0-9]+/g," ").trim()}
-  function addPost(t,cat){
+  var TYPES={li:"LinkedIn",web:"Website",pr:"Press release",con:"Conference",article:"Article"};
+  var OTHERCOL="#5b7083";
+  function titleOf(n){return n.replace(/^\[[^\]]+\]\s*/,"").replace(/^(LI|Web|PR|Con|Article):\s*/i,"").trim()}
+  function addPost(t,cat,type){
     /* calendar date is the Asana "Post Date"; due date is internal drafting only */
+    type=type||"li";
     if(!t.post)return;
-    var k=pkey(t.name); if(seen[k])return; seen[k]=1;
-    (posts[t.post]=posts[t.post]||[]).push({id:t.gid||(k+"|"+t.post),due:t.post,col:cat[1],n:clean(t.name),cat:cat[0],copy:t.copy||"",img:t.image||"",st:t.status||""});
+    var k=type+"|"+pkey(t.name); if(seen[k])return; seen[k]=1;
+    (posts[t.post]=posts[t.post]||[]).push({id:t.gid||(k+"|"+t.post),type:type,due:t.post,col:cat[1],n:titleOf(t.name),cat:cat[0],copy:t.copy||"",img:t.image||"",st:t.status||""});
   }
   function addPosts(list,cat){
     list.forEach(function(p){p.tasks.forEach(function(t){if(kind(t.name)==="li")addPost(t,cat)})});
   }
   /* Posts that live directly in the Asana Social Media section (optional data.social list) */
   (DATA.social||[]).forEach(function(t){addPost(t,t.cat==="who"?CATS.who:CATS.solving)});
+  /* other content types (Web:, PR:, Con:, Article:) - shown on the calendar only, not clickable */
+  (DATA.other||[]).forEach(function(t){var ar=t.type==="article";addPost(t,ar?CATS.solving:["",OTHERCOL],t.type)});
   addPosts((DATA.hub?[DATA.hub]:[]).concat(DATA.standalone||[]),CATS.solving);
   addPosts(DATA.pillars.reduce(function(a,pl){return a.concat(pl.articles)},[]),CATS.solving);
   addPosts(DATA.company,CATS.who);
@@ -539,12 +557,31 @@ function boot(DATA){
   var STATUS=[["Not started","#8a8a85"],["In progress","#2f80c0"],["Ready for client review","#d9941e"],["Approved","#2f9e5f"]];
   var STC={};STATUS.forEach(function(x){STC[x[0].toLowerCase()]=x});
   function stOf(p){return STC[(p.st||"").toLowerCase()]||null}
-  var stFilter="";
-  (function(){var sel=document.getElementById("stFilter");sel.innerHTML='<option value="">All statuses</option>'+STATUS.map(function(x){return'<option value="'+x[0]+'">'+x[0]+'</option>'}).join("");sel.onchange=function(){stFilter=sel.value;renderCal()}})();
+  /* filters: empty set = show everything */
+  var fTypes={},fStatus={};
+  function nSel(o){return Object.keys(o).filter(function(k){return o[k]}).length}
+  function shown(q){var t=nSel(fTypes)?fTypes[q.type||"li"]:true;if(!t)return false;if(nSel(fStatus)){var so=stOf(q);if(!so||!fStatus[so[0]])return false}return true}
+  (function(){
+    var btn=document.getElementById("fBtn"),pop=document.getElementById("fPop");
+    function build(){
+      var h='<div class="fh2">Content type</div>'+Object.keys(TYPES).map(function(k){return '<label><input type="checkbox" data-ft="'+k+'"'+(fTypes[k]?" checked":"")+'> '+TYPES[k]+'</label>'}).join("")+
+        '<div class="fh2">Status</div>'+STATUS.map(function(x){return '<label><input type="checkbox" data-fs="'+x[0]+'"'+(fStatus[x[0]]?" checked":"")+'> <i class="fd" style="background:'+x[1]+'"></i>'+x[0]+'</label>'}).join("")+
+        '<button type="button" id="fClear">Clear filters</button>';
+      pop.innerHTML=h;
+    }
+    function badge(){var n=nSel(fTypes)+nSel(fStatus);var b=document.getElementById("fN");b.textContent=n||"";b.style.display=n?"":"none";btn.classList.toggle("on",!!n)}
+    btn.onclick=function(e){e.stopPropagation();if(pop.hidden){build();pop.hidden=false}else pop.hidden=true};
+    pop.addEventListener("click",function(e){e.stopPropagation()});
+    pop.addEventListener("change",function(e){var t=e.target;if(t.hasAttribute("data-ft"))fTypes[t.getAttribute("data-ft")]=t.checked;if(t.hasAttribute("data-fs"))fStatus[t.getAttribute("data-fs")]=t.checked;badge();renderCal()});
+    pop.addEventListener("click",function(e){if(e.target.id==="fClear"){fTypes={};fStatus={};build();badge();renderCal()}});
+    document.addEventListener("click",function(){pop.hidden=true});
+    badge();
+  })();
   document.getElementById("calKey").innerHTML=[CATS.who,CATS.solving].map(function(c){return '<span class="key"><span class="sw" style="background:'+c[1]+'"></span>'+c[0]+'</span>'}).join("");
   function chipHtml(q){
     var cn=ccount[q.id],so=stOf(q);
-    return '<span class="post'+(stFilter&&(!so||so[0]!==stFilter)?" dim":"")+'" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+(so?';--sc:'+so[1]:'')+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+esc(q.n)+(so?'<small>'+so[0]+'</small>':'')+'</span>';
+    var clk=(q.type||"li")==="li";
+    return '<span class="post'+(clk?"":" nc")+'"'+(clk?' role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'"':'')+' style="--tc:'+q.col+(so?';--sc:'+so[1]:'')+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+'<span class="eb">'+esc(TYPES[q.type||"li"])+'</span>'+esc(q.n)+(so?'<small>'+so[0]+'</small>':'')+'</span>';
   }
   var planned=[];
   (DATA.planned||[]).forEach(function(t){
@@ -558,7 +595,7 @@ function boot(DATA){
   function renderPlanned(){
     var el=document.getElementById("planned"),h='<div class="ph">Planned posts <span class="pc">'+planned.length+'</span></div><div class="pnote">No planned post date. Lumix developing.</div>';
     if(!planned.length)h+='<div class="pe">Nothing is waiting for a date.</div>';
-    planned.slice(0,PLAN_MAX).forEach(function(q){
+    planned.filter(shown).slice(0,PLAN_MAX).forEach(function(q){
       h+=chipHtml(q);
       if(q.subs&&q.subs.length)h+='<div class="subs">'+q.subs.map(function(x){return '<div><span>'+esc(clean(x.name))+'</span></div>'}).join("")+'</div>';
     });
@@ -576,12 +613,12 @@ function boot(DATA){
       if(x.getUTCDay()===0)h+='<div class="wkr">';
       var k=iso(x), out=x.getUTCMonth()!==m, we=x.getUTCDay()===0||x.getUTCDay()===6;
       h+='<div class="day'+(out?" out":"")+(we?" we":"")+(k===todayIso?" today":"")+'"><div class="dn">'+x.getUTCDate()+'</div>';
-      (posts[k]||[]).forEach(function(q){h+=chipHtml(q);if(!out)count++});
+      (posts[k]||[]).forEach(function(q){if(!shown(q))return;h+=chipHtml(q);if(!out)count++});
       h+='</div>';
       if(x.getUTCDay()===6)h+='</div>';
     }
     document.getElementById("cal").innerHTML=h;renderPlanned();
-    document.getElementById("monCount").textContent=count+(count===1?" post":" posts")+" this month";
+    document.getElementById("monCount").textContent=count+(count===1?" item":" items")+" this month";
     document.getElementById("prevM").disabled=cm<=firstM;
     document.getElementById("nextM").disabled=cm>=lastM;
   }
@@ -760,12 +797,12 @@ function boot(DATA){
       var allPaths=[];list.forEach(function(p){(gfx[p.id]||[]).slice(0,6).forEach(function(g){allPaths.push(g.path)})});
       var urlOf={};
       if(allPaths.length){var us=await sbc.storage.from("post-graphics").createSignedUrls(allPaths,600);(us.data||[]).forEach(function(u,k){urlOf[allPaths[k]]=u&&u.signedUrl})}
-      var head=["Post date","Day","Post","Category","Status","Post copy","Reviewer decisions","Open comments"],base=head.length;
+      var head=["Post date","Day","Type","Post","Category","Status","Post copy","Reviewer decisions","Open comments"],base=head.length;
       for(var gi=1;gi<=maxSl;gi++)head.push(maxSl>1?"Graphic "+gi:"Graphic");
       var rows=[head],images=[],heights={},MAXW=260,MAXH=190;
       for(var li=0;li<list.length;li++){
         var p=list[li],rowIdx=rows.length,dd=d(p.due);
-        rows.push([p.due,dd.toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"}),p.n,p.cat,"Ready for client review",plainCopy(copy[p.id]),(rev[p.id]||[]).join("; "),open[p.id]||0].concat(new Array(maxSl).fill("")));
+        rows.push([p.due,dd.toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"}),TYPES[p.type||"li"],p.n,p.cat,"Ready for client review",plainCopy(copy[p.id]),(rev[p.id]||[]).join("; "),open[p.id]||0].concat(new Array(maxSl).fill("")));
         var gl=(gfx[p.id]||[]).slice(0,6),rowH=0;
         for(var gk=0;gk<gl.length;gk++){
           var url=urlOf[gl[gk].path],blob=null;
@@ -777,7 +814,7 @@ function boot(DATA){
         }
         if(rowH)heights[rowIdx]=Math.max(60,Math.round((rowH+8)*0.75));
       }
-      var widths=[12,12,38,18,22,60,28,14];for(var wi=0;wi<maxSl;wi++)widths.push(40);
+      var widths=[12,12,14,38,18,22,60,28,14];for(var wi=0;wi<maxSl;wi++)widths.push(40);
       saveBlob(xlsxBlob(rows,widths,label,images,heights),"bbp-posts-for-review-"+pre.slice(0,-1)+".xlsx");
     }catch(e){alert("Could not export: "+(e.message||e))}
     btn.disabled=false;btn.textContent=old;
