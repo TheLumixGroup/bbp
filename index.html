@@ -164,6 +164,15 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .gfx.has{aspect-ratio:auto;display:block;cursor:crosshair}
 #pm .gfx.has img{width:100%;height:auto;display:block}
 #pm .gfx.busy{opacity:.6}
+#pm .gfx .nav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;z-index:2;font-style:normal}
+#pm .gfx .nav.prev{left:8px}#pm .gfx .nav.next{right:8px}
+#pm .gfx .ctr{position:absolute;bottom:8px;right:10px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;font-style:normal;z-index:2}
+#pm .thumbs{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 4px}
+#pm .thumbs.on{display:flex}
+#pm .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:6px;border:2px solid transparent;cursor:pointer;opacity:.7}
+#pm .thumbs img.on{border-color:var(--accent);opacity:1}
+#pm .thumbs .mv{margin-left:auto;display:flex;gap:10px}
+#pm .thumbs .mv button{border:0;background:none;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;padding:0}
 #pm .gfx.up{aspect-ratio:auto;min-height:130px;border-style:dashed;cursor:pointer;color:var(--accent);font-style:normal;font-weight:600;font-size:14px}
 #pm .gfx.up:hover{background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
 #pm .copy.ed{padding:0;background:var(--bg);white-space:normal}
@@ -557,13 +566,15 @@ function boot(DATA){
   }
   if(sbc)sbc.from("copy_editors").select("user_id").maybeSingle().then(function(r){canEdit=!!(r.data&&r.data.user_id)});
   async function loadContent(p){
-    var r=await Promise.all([sbc.from("post_copy").select("copy,updated_by,updated_at").eq("post_key",p.id).maybeSingle(),sbc.from("post_graphic").select("path,uploaded_by,updated_at").eq("post_key",p.id).maybeSingle()]);
-    p.hasCopyRow=!!(r[0].data);p.hasGfxRow=!!(r[1].data);
+    var r=await Promise.all([sbc.from("post_copy").select("copy,updated_by,updated_at").eq("post_key",p.id).maybeSingle(),sbc.from("post_graphics").select("id,path,position,uploaded_by,created_at").eq("post_key",p.id).order("position").order("created_at")]);
+    p.hasCopyRow=!!(r[0].data);
     if(r[0].data){p.copy=r[0].data.copy;p.copyBy=r[0].data.updated_by;p.copyAt=r[0].data.updated_at}
-    if(r[1].data){p.imgBy=r[1].data.uploaded_by;p.imgAt=r[1].data.updated_at;var u=await sbc.storage.from("post-graphics").createSignedUrl(r[1].data.path,3600);p.imgUrl=u.data?u.data.signedUrl:""}
+    var gl=(r[1].data||[]).slice();p.gfx=gl;
+    if(gl.length){var us=await sbc.storage.from("post-graphics").createSignedUrls(gl.map(function(g){return g.path}),3600);
+      gl.forEach(function(g,k){var u=us.data&&us.data[k];g.url=u&&u.signedUrl?u.signedUrl:""})}
   }
   function openPost(p){
-    cur=p;draft=null;selId=null;editing=false;dirty=false;revs=[];$e("pm-copy").innerHTML="";
+    cur=p;draft=null;selId=null;editing=false;dirty=false;slide=0;revs=[];$e("pm-copy").innerHTML="";
     $e("pm-title").textContent=p.n.replace(/^(LinkedIn Posts?|Company)\s*:\s*/i,"");
     $e("pm-sub").innerHTML=esc(p.cat+" · "+d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}))+(stOf(p)?'<span class="stpill" style="--sc:'+stOf(p)[1]+'">'+stOf(p)[0]+'</span>':"");
     $e("pm").classList.add("open");$e("pm").setAttribute("aria-hidden","false");
@@ -607,28 +618,42 @@ function boot(DATA){
     if(draft&&draft.target==="copy"&&draft.start!=null&&draft.start>=pos){h+=esc(txt.slice(pos,draft.start))+'<mark class="on">'+esc(txt.slice(draft.start,draft.end))+'</mark>';pos=draft.end}
     el.innerHTML=h+esc(txt.slice(pos));
   }
+  var slide=0;
+  function pinMap(){
+    var gl=cur.gfx||[],m={},cnt={};
+    roots("graphic").forEach(function(c){
+      if(c.resolved||!c.anchor)return;
+      var id=c.anchor.img||(gl[0]&&gl[0].id),k=gl.findIndex(function(g){return g.id===id});
+      if(k<0){m[c.id]={k:-1,n:0};return}
+      cnt[id]=(cnt[id]||0)+1;m[c.id]={k:k,n:cnt[id],img:id};
+    });
+    return m;
+  }
   function drawGfx(){
-    var el=$e("pm-gfx");
-    var src=cur.imgUrl||cur.img;el.className="gfx"+(src?" has":" up");
-    $e("gen-gfx").style.display=src?"":"none";$e("gfx-up").style.display=src?"":"none";
-    if(!src){el.innerHTML="\u2191 Upload graphic";$e("pm-gmeta").textContent="";return}
-    $e("gfx-up-t").textContent=src?"Replace":"Upload";
-    $e("pm-gmeta").textContent=cur.imgBy?"Uploaded by "+who(cur.imgBy)+" \u00b7 "+ago(cur.imgAt):"";
-    var h=src?'<img alt="Post graphic" src="'+esc(src).replace(/"/g,"&quot;")+'">':'Graphic will appear here once it has been added. Click to drop a comment pin.';
-    var n=0;
-    roots("graphic").forEach(function(c){if(c.anchor&&!c.resolved){n++;h+='<span class="pin'+(selId===c.id?" on":"")+'" data-cid="'+c.id+'" style="left:'+c.anchor.x+'%;top:'+c.anchor.y+'%">'+n+'</span>'}});
-    if(draft&&draft.target==="graphic"&&draft.x!=null)h+='<span class="pin new" style="left:'+draft.x+'%;top:'+draft.y+'%">+</span>';
+    var el=$e("pm-gfx"),gl=cur.gfx||[],has=gl.length>0;
+    $e("gen-gfx").style.display=has?"":"none";$e("gfx-up").style.display=has?"":"none";$e("gfx-rm").style.display=has?"":"none";
+    $e("pm-thumbs").className="thumbs"+(gl.length>1?" on":"");
+    if(!has){el.className="gfx up";el.innerHTML="\u2191 Upload graphic";$e("pm-gmeta").textContent="";$e("pm-thumbs").innerHTML="";return}
+    if(slide>=gl.length)slide=gl.length-1;if(slide<0)slide=0;
+    var g=gl[slide];el.className="gfx has";
+    $e("pm-gmeta").textContent="Uploaded by "+who(g.uploaded_by)+" \u00b7 "+ago(g.created_at);
+    var h='<img alt="Post graphic" src="'+esc(g.url||"").replace(/"/g,"&quot;")+'">';
+    if(gl.length>1)h+='<button class="nav prev" data-nav="-1" type="button" aria-label="Previous image">\u2039</button><button class="nav next" data-nav="1" type="button" aria-label="Next image">\u203a</button><span class="ctr">'+(slide+1)+' / '+gl.length+'</span>';
+    var pm=pinMap();
+    roots("graphic").forEach(function(c){var p=pm[c.id];if(p&&p.k===slide)h+='<span class="pin'+(selId===c.id?" on":"")+'" data-cid="'+c.id+'" style="left:'+c.anchor.x+'%;top:'+c.anchor.y+'%">'+p.n+'</span>'});
+    if(draft&&draft.target==="graphic"&&draft.x!=null&&draft.img===g.id)h+='<span class="pin new" style="left:'+draft.x+'%;top:'+draft.y+'%">+</span>';
     el.innerHTML=h;
+    if(gl.length>1)$e("pm-thumbs").innerHTML=gl.map(function(x,i){return '<img class="'+(i===slide?"on":"")+'" data-slide="'+i+'" alt="Image '+(i+1)+'" src="'+esc(x.url||"").replace(/"/g,"&quot;")+'">'}).join("")+'<span class="mv">'+(slide>0?'<button type="button" data-mv="-1">\u25c0 Move left</button>':"")+(slide<gl.length-1?'<button type="button" data-mv="1">Move right \u25b6</button>':"")+'</span>';
   }
   function cmHtml(c){return '<div class="cm"><b>'+esc(who(c.author_email))+'</b><time>'+ago(c.created_at)+'</time><div>'+esc(c.body)+'</div></div>'}
   function drawFeed(){
     var showRes=$e("pm-res").checked,h="",pinN=0;
     var all=roots("copy").concat(roots("graphic")).sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at)});
-    var pn={};roots("graphic").forEach(function(c){if(!c.resolved&&c.anchor)pn[c.id]=++pinN});
+    var pn=pinMap();
     all.forEach(function(c){
       if(c.resolved&&!showRes)return;
       var reps=cms.filter(function(x){return x.parent_id===c.id});
-      var q=c.target==="copy"?(c.anchor?'<div class="q">“'+esc(c.anchor.quote||"")+'”'+(cur.copy&&!resolveAnchor(c,cur.copy)?' <span style="font-style:normal">(text has changed)</span>':'')+'</div>':'<div class="q">Post copy</div>'):'<div class="q">'+(pn[c.id]?"Pin "+pn[c.id]+" on graphic":"Graphic")+'</div>';
+      var q=c.target==="copy"?(c.anchor?'<div class="q">“'+esc(c.anchor.quote||"")+'”'+(cur.copy&&!resolveAnchor(c,cur.copy)?' <span style="font-style:normal">(text has changed)</span>':'')+'</div>':'<div class="q">Post copy</div>'):'<div class="q">'+(pn[c.id]?(pn[c.id].k<0?"Removed image":((cur.gfx.length>1?"Image "+(pn[c.id].k+1)+" \u00b7 ":"")+"Pin "+pn[c.id].n)):"Graphic")+'</div>';
       h+='<div class="th'+(selId===c.id?" on":"")+(c.resolved?" res":"")+'" data-cid="'+c.id+'">'+q+cmHtml(c)+reps.map(function(r){return '<div class="rp">'+cmHtml(r)+'</div>'}).join("")+
         '<div class="acts"><button data-act="reply" data-id="'+c.id+'">Reply</button><button data-act="res" data-id="'+c.id+'">'+(c.resolved?"Reopen":"Resolve")+'</button></div>'+
         (c.resolved&&c.resolved_by?'<div class="hint" style="margin-top:4px">Resolved by '+esc(who(c.resolved_by))+'</div>':'')+
@@ -668,19 +693,38 @@ function boot(DATA){
     var rc=ta.getBoundingClientRect();b.style.left=Math.max(8,rc.right-96)+"px";b.style.top=Math.max(8,rc.top+6)+"px";b.style.display="block";
   }
   $e("gfx-file").addEventListener("change",async function(){
-    var f=this.files&&this.files[0];this.value="";if(!f||!cur)return;
-    if(!/^image\//.test(f.type)){alert("Please choose an image file.");return}
+    var files=[].slice.call(this.files||[]);this.value="";if(!files.length||!cur)return;
     var p=cur,box=$e("pm-gfx");box.classList.add("busy");
+    var pos=(p.gfx||[]).reduce(function(m,g){return Math.max(m,g.position)},-1);
     try{
-      var blob=await resizeImage(f,1600);
-      var path=p.id+"/"+Date.now()+".jpg";
-      var up=await sbc.storage.from("post-graphics").upload(path,blob,{contentType:"image/jpeg"});
-      if(up.error)throw up.error;
-      var q=p.hasGfxRow?await sbc.from("post_graphic").update({path:path,updated_at:new Date().toISOString()}).eq("post_key",p.id):await sbc.from("post_graphic").insert({post_key:p.id,path:path});
-      if(q.error)throw q.error;
-      await loadContent(p);
-    }catch(e){alert("Could not upload graphic: "+(e.message||e))}
+      for(var i=0;i<files.length;i++){
+        var f=files[i];if(!/^image\//.test(f.type))throw new Error(f.name+" is not an image");
+        var blob=await resizeImage(f,1600);
+        var path=p.id+"/"+Date.now()+"-"+i+".jpg";
+        var up=await sbc.storage.from("post-graphics").upload(path,blob,{contentType:"image/jpeg"});
+        if(up.error)throw up.error;
+        var q=await sbc.from("post_graphics").insert({post_key:p.id,path:path,position:++pos});
+        if(q.error)throw q.error;
+      }
+    }catch(e){alert("Could not upload: "+(e.message||e))}
+    var had=(p.gfx||[]).length;await loadContent(p);if(p.gfx.length>had)slide=had;
     box.classList.remove("busy");if(cur===p)draw();
+  });
+  $e("gfx-rm").onclick=async function(){
+    var p=cur,g=p.gfx&&p.gfx[slide];if(!g||!confirm("Remove this image? Comment pins on it will be removed from the graphic."))return;
+    var q=await sbc.from("post_graphics").delete().eq("id",g.id);
+    if(q.error){alert("Could not remove: "+q.error.message);return}
+    try{await sbc.storage.from("post-graphics").remove([g.path])}catch(_){}
+    await loadContent(p);if(cur===p){draw()}
+  };
+  $e("pm-thumbs").addEventListener("click",async function(e){
+    var im=e.target.closest("img[data-slide]");if(im){slide=+im.getAttribute("data-slide");draw();return}
+    var mv=e.target.closest("button[data-mv]");if(!mv)return;
+    var d2=+mv.getAttribute("data-mv"),p=cur,gl=p.gfx,a=gl[slide],b=gl[slide+d2];if(!a||!b)return;
+    var r1=await sbc.from("post_graphics").update({position:b.position}).eq("id",a.id);
+    var r2=await sbc.from("post_graphics").update({position:a.position}).eq("id",b.id);
+    if(r1.error||r2.error){alert("Could not reorder");return}
+    slide+=d2;await loadContent(p);if(cur===p)draw();
   });
   function resizeImage(file,maxW){return new Promise(function(res,rej){
     var url=URL.createObjectURL(file),im=new Image();
@@ -690,13 +734,15 @@ function boot(DATA){
   })}
   $e("gen-copy").onclick=function(){draft={target:"copy"};selId=null;draw()};
   $e("gen-gfx").onclick=function(){draft={target:"graphic"};selId=null;draw()};
-  function selectC(id){selId=id;draw();var t=$e("pm-list").querySelector('[data-cid="'+id+'"]');if(t)t.scrollIntoView({block:"nearest"})}
+  function selectC(id){selId=id;var cc=cms.filter(function(x){return x.id===id})[0];if(cc&&cc.target==="graphic"){var pm=pinMap()[id];if(pm&&pm.k>=0)slide=pm.k}draw();var t=$e("pm-list").querySelector('[data-cid="'+id+'"]');if(t)t.scrollIntoView({block:"nearest"})}
   $e("pm-copy").addEventListener("click",function(e){var m=e.target.closest("mark[data-cid]");if(m)selectC(m.getAttribute("data-cid"))});
   $e("pm-gfx").addEventListener("click",function(e){
-    if(!(cur.imgUrl||cur.img)){$e("gfx-file").click();return}
+    var gl=cur.gfx||[];
+    if(!gl.length){$e("gfx-file").click();return}
+    var nv=e.target.closest(".nav");if(nv){slide=(slide+(+nv.getAttribute("data-nav"))+gl.length)%gl.length;draw();return}
     var pin=e.target.closest(".pin[data-cid]");if(pin){e.stopPropagation();selectC(pin.getAttribute("data-cid"));return}
-    var rc=this.getBoundingClientRect();
-    draft={target:"graphic",x:Math.round((e.clientX-rc.left)/rc.width*1000)/10,y:Math.round((e.clientY-rc.top)/rc.height*1000)/10};
+    var im=this.querySelector("img");if(!im)return;var rc=im.getBoundingClientRect();
+    draft={target:"graphic",img:gl[slide].id,x:Math.round((e.clientX-rc.left)/rc.width*1000)/10,y:Math.round((e.clientY-rc.top)/rc.height*1000)/10};
     selId=null;draw();
   });
   /* text selection in the copy -> floating Comment button */
@@ -732,7 +778,7 @@ function boot(DATA){
     else if(act==="post"){
       var t=$e("nc-t").value.trim();if(!t||!draft)return;
       b.disabled=true;
-      var row=draft.target==="copy"?{target:"copy",anchor:draft.quote?{start:draft.start,end:draft.end,quote:draft.quote}:null,body:t}:{target:"graphic",anchor:draft.x!=null?{x:draft.x,y:draft.y}:null,body:t};
+      var row=draft.target==="copy"?{target:"copy",anchor:draft.quote?{start:draft.start,end:draft.end,quote:draft.quote}:null,body:t}:{target:"graphic",anchor:draft.x!=null?{x:draft.x,y:draft.y,img:draft.img}:null,body:t};
       if(await addComment(row)){draft=null;await refresh();loadCounts()}else b.disabled=false;
     }
     else if(act==="reply"){var f=$e("rp-"+id);f.style.display="block";f.querySelector("textarea").focus()}
@@ -772,7 +818,7 @@ function boot(DATA){
 <div class="main">
 <div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></div>
 <h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button></h3><div class="copy" id="pm-copy"></div><div class="cmeta" id="pm-cmeta"></div>
-<h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Upload</span><input type="file" id="gfx-file" accept="image/*" hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="cmeta" id="pm-gmeta"></div>
+<h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><button type="button" class="gen" id="gfx-rm" style="margin-right:14px">Remove</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Add images</span><input type="file" id="gfx-file" accept="image/*" multiple hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="thumbs" id="pm-thumbs"></div><div class="cmeta" id="pm-gmeta"></div>
 </div>
 <div class="feed"><div class="fh"><span>Comments</span><label><input type="checkbox" id="pm-res"> Show resolved</label></div>
 <div class="list" id="pm-list"></div>
