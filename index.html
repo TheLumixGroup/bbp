@@ -544,7 +544,7 @@ function boot(DATA){
   document.getElementById("calKey").innerHTML=[CATS.who,CATS.solving].map(function(c){return '<span class="key"><span class="sw" style="background:'+c[1]+'"></span>'+c[0]+'</span>'}).join("");
   function chipHtml(q){
     var cn=ccount[q.id],so=stOf(q);
-    return '<span class="post'+(stFilter&&(!so||so[0]!==stFilter)?" dim":"")+'" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+(so?';--sc:'+so[1]:'')+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+esc(q.n)+'<small>'+q.cat+(so?" · "+so[0]:"")+'</small></span>';
+    return '<span class="post'+(stFilter&&(!so||so[0]!==stFilter)?" dim":"")+'" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+(so?';--sc:'+so[1]:'')+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+esc(q.n)+(so?'<small>'+so[0]+'</small>':'')+'</span>';
   }
   var planned=[];
   (DATA.planned||[]).forEach(function(t){
