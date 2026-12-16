@@ -209,6 +209,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .copy.empty{color:var(--mute);font-style:italic}
 #pm mark{background:color-mix(in srgb,var(--gold) 45%,transparent);color:inherit;border-radius:2px;cursor:pointer;padding:0}
 #pm mark.on{outline:2px solid var(--gold)}
+#pm .gfx.drop{outline:2px dashed var(--accent,#1f6f8b);outline-offset:-6px;background:#dbe9ee}
 #pm .gfx{position:relative;border:1px solid var(--line);border-radius:8px;background:var(--panel);aspect-ratio:1.91/1;overflow:hidden;cursor:crosshair;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:13px;font-style:italic}
 #pm .gfx img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
 #pm .pin{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--gold);color:#111;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);cursor:pointer;font-style:normal}
@@ -786,8 +787,21 @@ function boot(DATA){
     selInfo={start:a,end:z,quote:quote};
     var rc=rg.getBoundingClientRect();b.style.left=Math.max(8,rc.left)+"px";b.style.top=Math.max(8,rc.top-34)+"px";b.style.display="block";
   }
-  $e("gfx-file").addEventListener("change",async function(){
-    var files=[].slice.call(this.files||[]);this.value="";if(!files.length||!cur)return;
+  $e("gfx-file").addEventListener("change",function(){
+    var files=[].slice.call(this.files||[]);this.value="";uploadFiles(files);
+  });
+  (function(){
+    var box=$e("pm-gfx"),dep=0;
+    function hasFiles(e){var t=e.dataTransfer&&e.dataTransfer.types;return !!t&&[].indexOf.call(t,"Files")>=0}
+    box.addEventListener("dragenter",function(e){if(!hasFiles(e))return;e.preventDefault();dep++;box.classList.add("drop")});
+    box.addEventListener("dragover",function(e){if(!hasFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect="copy"});
+    box.addEventListener("dragleave",function(e){if(!hasFiles(e))return;dep=Math.max(0,dep-1);if(!dep)box.classList.remove("drop")});
+    box.addEventListener("drop",function(e){if(!hasFiles(e))return;e.preventDefault();dep=0;box.classList.remove("drop");
+      var fs=[].slice.call(e.dataTransfer.files||[]).filter(function(f){return /^image\//.test(f.type)});
+      if(!fs.length){alert("Drop image files (JPG, PNG, WebP or GIF).");return}uploadFiles(fs)});
+  })();
+  async function uploadFiles(files){
+    if(!files.length||!cur)return;
     var p=cur,box=$e("pm-gfx");box.classList.add("busy");
     var pos=(p.gfx||[]).reduce(function(m,g){return Math.max(m,g.position)},-1);
     try{
@@ -803,7 +817,7 @@ function boot(DATA){
     }catch(e){alert("Could not upload: "+(e.message||e))}
     var had=(p.gfx||[]).length;await loadContent(p);if(p.gfx.length>had)slide=had;
     box.classList.remove("busy");if(cur===p)draw();
-  });
+  }
   $e("gfx-rm").onclick=async function(){
     var p=cur,g=p.gfx&&p.gfx[slide];if(!g||!confirm("Remove this image? Comment pins on it will be removed from the graphic."))return;
     var q=await sbc.from("post_graphics").delete().eq("id",g.id);
