@@ -326,7 +326,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   <div id="v-social" class="hide">
     <div class="bar-row">
       <span class="fwrap"><button id="fBtn" type="button" title="Filter" aria-label="Filter" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><b id="fN"></b></button><div id="fPop" class="fpop" hidden></div></span><button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
-      <span id="monCount"></span><button id="exportM" type="button" title="Export this month's content that is ready for review (Excel)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg> Export</button>
+      <button id="exportM" type="button" title="Export this month's content that is ready for review (Excel)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg> Export</button>
     </div>
     <div class="bar-row" id="calKey"></div>
     <div class="socwrap"><div class="calcol"><div class="cal" id="cal"></div></div><aside id="planned"></aside></div>
@@ -621,7 +621,6 @@ function boot(DATA){
       if(x.getUTCDay()===6)h+='</div>';
     }
     document.getElementById("cal").innerHTML=h;renderPlanned();
-    document.getElementById("monCount").textContent=count+(count===1?" item":" items")+" this month";
     document.getElementById("prevM").disabled=cm<=firstM;
     document.getElementById("nextM").disabled=cm>=lastM;
   }
