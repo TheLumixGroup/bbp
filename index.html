@@ -396,7 +396,7 @@ function boot(DATA){
   }
   function leafRow(id,name,mock,sub,statusHtml,pubTxt,art){
     var left=cell("piece cl leaf","");left.dataset.pid=id;
-    left.innerHTML='<span class="caret"></span><span class="nm"><div class="pname">'+esc(name)+(mock?'<span class="tag">mock</span>':'')+'</div><div class="psub">'+sub+'</div></span><span class="stc">'+statusHtml+'</span><span class="pdue">'+pubTxt+'</span>';
+    left.innerHTML='<span class="caret"></span><span class="nm"><div class="pname">'+esc(name)+''+'</div><div class="psub">'+sub+'</div></span><span class="stc">'+statusHtml+'</span><span class="pdue">'+pubTxt+'</span>';
     var right=cell("cr piece","");right.dataset.pid=id;
     if(art){markers(right,art,true)}
     rows.appendChild(left);rows.appendChild(right);
@@ -419,7 +419,7 @@ function boot(DATA){
     rows.appendChild(left);rows.appendChild(right);
     tp.articles.forEach(function(a,ai){
       var s=stages[ai];
-      var l=cell("a cl",'<span class="nm aname">'+esc(a.name)+(a.mock?'<span class="tag">mock</span>':'')+'</span><span class="stc">'+bar(s)+'</span><span class="pdue">'+(a.pub?fmt(a.pub):"")+'</span>');l.dataset.g=id;
+      var l=cell("a cl",'<span class="nm aname">'+esc(a.name)+''+'</span><span class="stc">'+bar(s)+'</span><span class="pdue">'+(a.pub?fmt(a.pub):"")+'</span>');l.dataset.g=id;
       var r=cell("cr a","");r.dataset.g=id;
       markers(r,a,false);
       if(a.pub){
@@ -465,7 +465,7 @@ function boot(DATA){
     if(list.length){
       h+='<table class="tbl">'+th()+'<tbody>';
       list.forEach(function(r){
-        h+='<tr><td class="t1">'+esc(r.a.name)+(r.a.mock?'<span class="tag">mock</span>':'')+'</td><td>'+esc(r.tp.name)+'</td><td class="st"><div class="stc2">'+bar(r.s)+'</div></td><td>'+c(r.a.steps[0].due)+'</td><td>'+c(r.a.steps[1].due)+'</td><td>'+c(r.a.pub)+'</td></tr>';
+        h+='<tr><td class="t1">'+esc(r.a.name)+''+'</td><td>'+esc(r.tp.name)+'</td><td class="st"><div class="stc2">'+bar(r.s)+'</div></td><td>'+c(r.a.steps[0].due)+'</td><td>'+c(r.a.steps[1].due)+'</td><td>'+c(r.a.pub)+'</td></tr>';
       });
       h+='</tbody></table>';
     }else h+='<div class="empty">No articles in development right now.</div>';
