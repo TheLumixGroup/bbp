@@ -53,8 +53,8 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 .body{position:relative}
 .grid{position:absolute;left:var(--task-w);right:0;top:0;bottom:0;pointer-events:none;z-index:0}
 .gl{position:absolute;top:0;bottom:0;width:1px;background:var(--line2)}
-.today{position:absolute;top:0;bottom:0;width:2px;background:var(--today);z-index:4}
-.today::after{content:"Today";position:absolute;top:2px;left:4px;font-size:10px;color:var(--today);font-weight:600}
+.grid>.today{position:absolute;top:0;bottom:0;width:2px;background:var(--today);z-index:4}
+.grid>.today::after{content:"Today";position:absolute;top:2px;left:4px;font-size:10px;color:var(--today);font-weight:600}
 .rows{display:grid;grid-template-columns:var(--task-w) 1fr;position:relative;z-index:1}
 .c{border-bottom:1px solid var(--line2);min-height:42px;display:flex;align-items:center}
 .cl{padding:6px 14px;border-right:1px solid var(--line);gap:8px}
