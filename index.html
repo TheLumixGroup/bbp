@@ -296,13 +296,13 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   </div>
 
   <div class="tabs" role="tablist">
-    <button class="tab on" data-v="content">Content</button>
-    <button class="tab" data-v="social">Editorial calendar</button>
+    <button class="tab on" data-v="social">Editorial calendar</button>
+    <button class="tab" data-v="content">Content</button>
     <button class="tab" data-v="dev">Content In Development</button>
   </div>
 
   <!-- CONTENT -->
-  <div id="v-content">
+  <div id="v-content" class="hide">
     <div class="bar-row">
       <button id="collapse">Collapse all</button><button id="expand">Expand all</button>
       <label class="tog"><input type="checkbox" id="hidepub"> Hide published pages</label>
@@ -323,7 +323,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   </div>
 
   <!-- SOCIAL -->
-  <div id="v-social" class="hide">
+  <div id="v-social">
     <div class="bar-row">
       <span class="fwrap"><button id="fBtn" type="button" title="Filter" aria-label="Filter" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><b id="fN"></b></button><div id="fPop" class="fpop" hidden></div></span><button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
       <button id="exportM" type="button" title="Export this month's content that is ready for review (Excel)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg> Export</button>
@@ -1205,7 +1205,7 @@ function boot(DATA){
   document.getElementById("foot").innerHTML='';
 
   /* ---------- tabs ---------- */
-  var VIEWS=["content","social","dev"];
+  var VIEWS=["social","content","dev"];
   function setView(v){
     VIEWS.forEach(function(x){document.getElementById("v-"+x).classList.toggle("hide",x!==v)});
     document.querySelectorAll(".tab").forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});
@@ -1214,7 +1214,7 @@ function boot(DATA){
   }
   document.querySelectorAll(".tab").forEach(function(b){b.onclick=function(){setView(b.dataset.v)}});
   var hv=location.hash.replace("#","");
-  if(VIEWS.indexOf(hv)>-1)setView(hv);
+  setView(VIEWS.indexOf(hv)>-1?hv:"social");
 })();
 }
 </script>
