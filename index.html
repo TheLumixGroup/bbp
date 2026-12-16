@@ -325,7 +325,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   <div id="v-social" class="hide">
     <div class="bar-row">
       <span class="fwrap"><button id="fBtn" type="button" title="Filter" aria-label="Filter" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><b id="fN"></b></button><div id="fPop" class="fpop" hidden></div></span><button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
-      <span id="monCount"></span><button id="exportM" type="button" title="Download this month's posts that are ready for review">Export for review (Excel)</button>
+      <span id="monCount"></span><button id="exportM" type="button" title="Export this month's content that is ready for review (Excel)"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg> Export</button>
     </div>
     <div class="bar-row" id="calKey"></div>
     <div class="socwrap"><div class="calcol"><div class="cal" id="cal"></div></div><aside id="planned"></aside></div>
@@ -585,19 +585,18 @@ function boot(DATA){
   }
   var planned=[];
   (DATA.planned||[]).forEach(function(t){
-    var cat=t.cat==="who"?CATS.who:CATS.solving;
-    var q={id:t.gid||("pl|"+pkey(t.name)),due:"",col:cat[1],n:clean(t.name),cat:cat[0],copy:"",st:t.status||"",subs:t.tasks||[]};
-    q.sort=t.due||(t.tasks||[]).map(function(x){return x.due||""}).filter(Boolean).sort()[0]||"9999";
+    var ty=t.type||"li",cat=ty==="li"?(t.cat==="who"?CATS.who:CATS.solving):(ty==="article"?CATS.solving:["",OTHERCOL]);
+    var q={id:t.gid||("pl|"+pkey(t.name)),type:ty,due:"",col:cat[1],n:titleOf(t.name),cat:cat[0],copy:"",st:t.status||""};
+    q.sort=t.due||t.sort||"9999";
     planned.push(q);postById[q.id]=q;
   });
   planned.sort(function(a,b){return a.sort<b.sort?-1:a.sort>b.sort?1:0});
   var PLAN_MAX=5;
   function renderPlanned(){
-    var el=document.getElementById("planned"),h='<div class="ph">Planned posts <span class="pc">'+planned.length+'</span></div><div class="pnote">No planned post date. Lumix developing.</div>';
-    if(!planned.length)h+='<div class="pe">Nothing is waiting for a date.</div>';
+    var el=document.getElementById("planned"),h='<div class="ph">Planned Work</div><div class="pnote">No planned post date. Lumix developing.</div>';
+    if(!planned.filter(shown).length)h+='<div class="pe">Nothing planned for this filter.</div>';
     planned.filter(shown).slice(0,PLAN_MAX).forEach(function(q){
       h+=chipHtml(q);
-      if(q.subs&&q.subs.length)h+='<div class="subs">'+q.subs.map(function(x){return '<div><span>'+esc(clean(x.name))+'</span></div>'}).join("")+'</div>';
     });
 
     el.innerHTML=h;
@@ -785,7 +784,7 @@ function boot(DATA){
     var list=[];Object.keys(posts).sort().forEach(function(k){if(k.indexOf(pre)===0)posts[k].forEach(function(p){var so=stOf(p);if(so&&so[0]==="Ready for client review")list.push(p)})});
     var label=cm.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
     if(!list.length){alert("No posts are marked Ready for Client Review in "+label+".");return}
-    btn.disabled=true;var old=btn.textContent;btn.textContent="Exporting…";
+    btn.disabled=true;var old=btn.innerHTML;btn.textContent="Exporting…";
     try{
       var ids=list.map(function(p){return p.id}),copy={},gfx={},rev={},open={};
       var r1=await sbc.from("post_copy").select("post_key,copy").in("post_key",ids);if(r1.data)r1.data.forEach(function(x){copy[x.post_key]=x.copy});
@@ -817,7 +816,7 @@ function boot(DATA){
       var widths=[12,12,14,38,18,22,60,28,14];for(var wi=0;wi<maxSl;wi++)widths.push(40);
       saveBlob(xlsxBlob(rows,widths,label,images,heights),"bbp-posts-for-review-"+pre.slice(0,-1)+".xlsx");
     }catch(e){alert("Could not export: "+(e.message||e))}
-    btn.disabled=false;btn.textContent=old;
+    btn.disabled=false;btn.innerHTML=old;
   };
   var cur=null, cms=[], draft=null, selId=null;
   var canEdit=false,editing=false,dirty=false,revs=[],rcount={};
