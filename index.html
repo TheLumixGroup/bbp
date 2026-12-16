@@ -164,6 +164,19 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .gfx.has{aspect-ratio:auto;display:block;cursor:crosshair}
 #pm .gfx.has img{width:100%;height:auto;display:block}
 #pm .gfx.busy{opacity:.6}
+#pm .copy.ed{padding:0;background:var(--bg);white-space:normal}
+#pm .copy.ed textarea{display:block;border:0;border-radius:8px;min-height:150px;margin:0;padding:14px;line-height:1.6;font-size:14px;outline:none}
+#pm .copy.ed:focus-within{border-color:var(--accent)}
+#pm .copy.ed .row{margin:0;padding:6px 10px;justify-content:space-between;align-items:center;border-top:1px solid var(--line2);min-height:36px}
+#pm .rev{border-top:1px solid var(--line);padding:10px 14px;background:var(--bg);font-size:12.5px}
+#pm .rev .rl{color:var(--mute);margin-bottom:6px;line-height:1.5}
+#pm .rev .rl b{color:var(--ink)}
+#pm .rev .rb{display:flex;gap:8px}
+#pm .rev .rb button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px;cursor:pointer}
+#pm .rev .rb button.ap.on{background:#2f9e5f;border-color:#2f9e5f;color:#fff}
+#pm .rev .rb button.ch.on{background:#c43d3d;border-color:#c43d3d;color:#fff}
+.post .rv{float:right;font-size:11px;font-weight:700;margin-left:4px}
+.post .rv.ok{color:#2f9e5f}.post .rv.no{color:#c43d3d}
 #pm .copy.empty{color:var(--mute);font-style:italic}
 #pm mark{background:color-mix(in srgb,var(--gold) 45%,transparent);color:inherit;border-radius:2px;cursor:pointer;padding:0}
 #pm mark.on{outline:2px solid var(--gold)}
@@ -494,7 +507,7 @@ function boot(DATA){
       if(x.getUTCDay()===0)h+='<div class="wkr">';
       var k=iso(x), out=x.getUTCMonth()!==m, we=x.getUTCDay()===0||x.getUTCDay()===6;
       h+='<div class="day'+(out?" out":"")+(we?" we":"")+(k===todayIso?" today":"")+'"><div class="dn">'+x.getUTCDate()+'</div>';
-      (posts[k]||[]).forEach(function(q){var cn=ccount[q.id];var so=stOf(q);h+='<span class="post'+(stFilter&&(!so||so[0]!==stFilter)?" dim":"")+'" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(so?'<span class="sd" style="--sc:'+so[1]+'"></span>':'')+esc(q.n)+'<small>'+q.cat+(so?" · "+so[0]:"")+'</small></span>';if(!out)count++});
+      (posts[k]||[]).forEach(function(q){var cn=ccount[q.id];var so=stOf(q);h+='<span class="post'+(stFilter&&(!so||so[0]!==stFilter)?" dim":"")+'" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+(so?'<span class="sd" style="--sc:'+so[1]+'"></span>':'')+esc(q.n)+'<small>'+q.cat+(so?" · "+so[0]:"")+'</small></span>';if(!out)count++});
       h+='</div>';
       if(x.getUTCDay()===6)h+='</div>';
     }
@@ -520,10 +533,26 @@ function boot(DATA){
     var r=await sbc.from("social_comments").select("post_key,resolved,parent_id");
     if(r.error)return; ccount={};
     r.data.forEach(function(c){if(!c.parent_id&&!c.resolved)ccount[c.post_key]=(ccount[c.post_key]||0)+1});
+    var rv=await sbc.from("post_reviews").select("post_key,decision");rcount={};
+    if(!rv.error)rv.data.forEach(function(x){var o=rcount[x.post_key]||(rcount[x.post_key]={a:0,c:0});if(x.decision==="approved")o.a++;else o.c++});
     renderCal();
   }
   var cur=null, cms=[], draft=null, selId=null;
-  var canEdit=false,editing=false;
+  var canEdit=false,editing=false,dirty=false,revs=[],rcount={};
+  async function loadRevs(){
+    if(!sbc||!cur)return;var p=cur;
+    var r=await sbc.from("post_reviews").select("*").eq("post_key",p.id);
+    if(cur===p){revs=r.error?[]:r.data;drawRev()}
+  }
+  function drawRev(){
+    var el=$e("pm-rev");if(!cur)return;
+    var mine=revs.filter(function(r){return r.user_id===BB.uid})[0];
+    var h="";
+    if(revs.length)h+='<div class="rl">'+revs.map(function(r){var stale=cur.copyAt&&new Date(r.updated_at)<new Date(cur.copyAt);return(r.decision==="approved"?'<span style="color:#2f9e5f">\u2713</span> <b>'+esc(who(r.email))+'</b> approved':'<span style="color:#c43d3d">\u2717</span> <b>'+esc(who(r.email))+'</b> needs changes')+' \u00b7 '+ago(r.updated_at)+(stale?' <i>(copy edited since)</i>':'')}).join("<br>")+'</div>';
+    else h+='<div class="rl">No reviews yet.</div>';
+    if(!canEdit)h+='<div class="rb"><button class="ap'+(mine&&mine.decision==="approved"?" on":"")+'" data-act="review" data-d="approved">\u2713 Approve</button><button class="ch'+(mine&&mine.decision==="changes"?" on":"")+'" data-act="review" data-d="changes">\u2717 Needs changes</button></div>';
+    el.innerHTML=h;
+  }
   if(sbc)sbc.from("copy_editors").select("user_id").maybeSingle().then(function(r){canEdit=!!(r.data&&r.data.user_id)});
   async function loadContent(p){
     var r=await Promise.all([sbc.from("post_copy").select("copy,updated_by,updated_at").eq("post_key",p.id).maybeSingle(),sbc.from("post_graphic").select("path,uploaded_by,updated_at").eq("post_key",p.id).maybeSingle()]);
@@ -532,13 +561,13 @@ function boot(DATA){
     if(r[1].data){p.imgBy=r[1].data.uploaded_by;p.imgAt=r[1].data.updated_at;var u=await sbc.storage.from("post-graphics").createSignedUrl(r[1].data.path,3600);p.imgUrl=u.data?u.data.signedUrl:""}
   }
   function openPost(p){
-    cur=p;draft=null;selId=null;editing=false;
+    cur=p;draft=null;selId=null;editing=false;dirty=false;revs=[];$e("pm-copy").innerHTML="";
     $e("pm-title").textContent=p.n.replace(/^(LinkedIn Posts?|Company)\s*:\s*/i,"");
     $e("pm-sub").innerHTML=esc(p.cat+" · "+d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}))+(stOf(p)?'<span class="stpill" style="--sc:'+stOf(p)[1]+'">'+stOf(p)[0]+'</span>':"");
     $e("pm").classList.add("open");$e("pm").setAttribute("aria-hidden","false");
-    loadContent(p).catch(function(){}).then(function(){if(cur===p)refresh()});
+    loadContent(p).catch(function(){}).then(function(){if(cur===p){refresh();loadRevs()}});
   }
-  function closePost(){$e("pm").classList.remove("open");$e("pm").setAttribute("aria-hidden","true");cur=null;$e("selbtn").style.display="none";loadCounts()}
+  function closePost(){if(dirty&&cur)saveCopy(cur);$e("pm").classList.remove("open");$e("pm").setAttribute("aria-hidden","true");cur=null;$e("selbtn").style.display="none";loadCounts()}
   async function refresh(){
     if(!cur)return;
     var r=await sbc.from("social_comments").select("*").eq("post_key",cur.id).order("created_at");
@@ -554,12 +583,18 @@ function boot(DATA){
   }
   function drawCopy(){
     var el=$e("pm-copy"),txt=cur.copy||"";
-    $e("edit-copy").style.display=canEdit&&!editing?"":"none";
-    $e("pm-cmeta").textContent=cur.copyBy?"Last edited by "+who(cur.copyBy)+" \u00b7 "+ago(cur.copyAt):(canEdit?"":"Only approved editors can change the post copy.");
-    if(editing){
-      el.className="copy";
-      el.innerHTML='<textarea id="ce-t" rows="9" maxlength="10000"></textarea><div class="row"><button class="btn" data-act="savecopy">Save copy</button><button class="btn ghost" data-act="cancelcopy">Cancel</button></div>';
-      $e("ce-t").value=txt;$e("ce-t").focus();return;
+    $e("pm-cmeta").textContent=cur.copyBy?"Last edited by "+who(cur.copyBy)+" \u00b7 "+ago(cur.copyAt):(canEdit?"":"Only the editor can change the post copy.");
+    if(canEdit){
+      var ta=$e("ce-t");
+      if(!ta){
+        el.className="copy ed";
+        el.innerHTML='<textarea id="ce-t" rows="7" maxlength="10000" placeholder="Click here to add the post copy"></textarea><div class="row"><span class="hint" id="ce-st">Changes save automatically</span><button class="btn" id="ce-save" data-act="savecopy" style="display:none">Save</button></div>';
+        ta=$e("ce-t");ta.value=txt;
+        ta.addEventListener("input",function(){dirty=true;$e("ce-save").style.display="";$e("ce-st").textContent="Unsaved changes"});
+        ta.addEventListener("blur",function(){if(dirty&&cur)saveCopy(cur)});
+        ta.addEventListener("select",selectionFromTextarea);ta.addEventListener("keyup",selectionFromTextarea);ta.addEventListener("mouseup",selectionFromTextarea);
+      }else if(!dirty)ta.value=txt;
+      return;
     }
     if(!txt){el.className="copy empty";el.textContent=canEdit?"No post copy yet. Click Edit to add it.":"Post copy will appear here once it has been added.";return}
     el.className="copy";
@@ -614,7 +649,20 @@ function boot(DATA){
   $e("pm").addEventListener("mousedown",function(e){if(e.target===$e("pm"))closePost()});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&cur)closePost()});
   $e("pm-res").onchange=drawFeed;
-  $e("edit-copy").onclick=function(){editing=true;draft=null;drawCopy()};
+  async function saveCopy(p){
+    var ta=$e("ce-t");if(!dirty||!ta)return;
+    var nt=ta.value,st=$e("ce-st");dirty=false;if(st)st.textContent="Saving\u2026";
+    var q=p.hasCopyRow?await sbc.from("post_copy").update({copy:nt}).eq("post_key",p.id):await sbc.from("post_copy").insert({post_key:p.id,copy:nt});
+    if(q.error){dirty=true;if(st)st.textContent="Could not save: "+q.error.message;return}
+    await loadContent(p);
+    if(cur===p){var s2=$e("ce-st"),sb2=$e("ce-save");if(!dirty){if(s2)s2.textContent="Saved";if(sb2)sb2.style.display="none"}$e("pm-cmeta").textContent="Last edited by "+who(p.copyBy)+" \u00b7 "+ago(p.copyAt);drawRev()}
+  }
+  function selectionFromTextarea(){
+    var ta=$e("ce-t"),b=$e("selbtn");
+    if(!ta||!cur||ta.selectionStart===ta.selectionEnd||!ta.value.slice(ta.selectionStart,ta.selectionEnd).trim()){b.style.display="none";selInfo=null;return}
+    selInfo={start:ta.selectionStart,end:ta.selectionEnd,quote:ta.value.slice(ta.selectionStart,ta.selectionEnd)};
+    var rc=ta.getBoundingClientRect();b.style.left=Math.max(8,rc.right-96)+"px";b.style.top=Math.max(8,rc.top+6)+"px";b.style.display="block";
+  }
   $e("gfx-file").addEventListener("change",async function(){
     var f=this.files&&this.files[0];this.value="";if(!f||!cur)return;
     if(!/^image\//.test(f.type)){alert("Please choose an image file.");return}
@@ -651,28 +699,30 @@ function boot(DATA){
   function offsetIn(root,node,off){var r=document.createRange();r.selectNodeContents(root);r.setEnd(node,off);return r.toString().length}
   document.addEventListener("selectionchange",function(){
     var sel=getSelection(),b=$e("selbtn"),cp=$e("pm-copy");
-    if(!cur||editing||!sel||sel.isCollapsed||!sel.rangeCount||!cp.contains(sel.anchorNode)||!cp.contains(sel.focusNode)||cp.classList.contains("empty")){b.style.display="none";selInfo=null;return}
+    if(!cur||editing||canEdit||!sel||sel.isCollapsed||!sel.rangeCount||!cp.contains(sel.anchorNode)||!cp.contains(sel.focusNode)||cp.classList.contains("empty")){b.style.display="none";selInfo=null;return}
     var rg=sel.getRangeAt(0),a=offsetIn(cp,rg.startContainer,rg.startOffset),z=offsetIn(cp,rg.endContainer,rg.endOffset);
     if(z<=a){b.style.display="none";return}
     selInfo={start:a,end:z,quote:cur.copy.slice(a,z)};
     var rc=rg.getBoundingClientRect();b.style.left=Math.max(8,rc.left)+"px";b.style.top=Math.max(8,rc.top-34)+"px";b.style.display="block";
   });
   $e("selbtn").addEventListener("mousedown",function(e){e.preventDefault()});
-  $e("selbtn").addEventListener("click",function(){
+  $e("selbtn").addEventListener("click",async function(){
     if(!selInfo)return;
-    draft={target:"copy",start:selInfo.start,end:selInfo.end,quote:selInfo.quote};selId=null;
-    getSelection().removeAllRanges();this.style.display="none";draw();
+    var si=selInfo,p=cur;this.style.display="none";
+    if(canEdit&&dirty)await saveCopy(p);
+    draft={target:"copy",start:si.start,end:si.end,quote:si.quote};selId=null;
+    if(!canEdit)getSelection().removeAllRanges();draw();
   });
   $e("pm").addEventListener("click",async function(e){
     var b=e.target.closest("button[data-act]");if(!b)return;
     var act=b.getAttribute("data-act"),id=b.getAttribute("data-id");
     if(act==="cancel"){draft=null;draw()}
-    else if(act==="cancelcopy"){editing=false;drawCopy()}
-    else if(act==="savecopy"){
-      var nt=$e("ce-t").value,p=cur;b.disabled=true;
-      var q=p.hasCopyRow?await sbc.from("post_copy").update({copy:nt}).eq("post_key",p.id):await sbc.from("post_copy").insert({post_key:p.id,copy:nt});
-      if(q.error){alert("Could not save: "+q.error.message);b.disabled=false;return}
-      editing=false;await loadContent(p);if(cur===p)draw();
+    else if(act==="savecopy"){saveCopy(cur)}
+    else if(act==="review"){
+      var dec=b.getAttribute("data-d"),mine=revs.filter(function(r){return r.user_id===BB.uid})[0];b.disabled=true;
+      var rq=mine?await sbc.from("post_reviews").update({decision:dec,updated_at:new Date().toISOString()}).eq("post_key",cur.id).eq("user_id",BB.uid):await sbc.from("post_reviews").insert({post_key:cur.id,decision:dec});
+      if(rq.error){alert("Could not save review: "+rq.error.message);b.disabled=false;return}
+      await loadRevs();loadCounts();
     }
     else if(act==="post"){
       var t=$e("nc-t").value.trim();if(!t||!draft)return;
@@ -716,11 +766,12 @@ function boot(DATA){
 <div id="pm" aria-hidden="true"><div class="box" role="dialog" aria-modal="true">
 <div class="main">
 <div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></div>
-<h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button><button type="button" class="gen" id="edit-copy" style="margin-right:14px;display:none">Edit</button></h3><div class="copy" id="pm-copy"></div><div class="cmeta" id="pm-cmeta"></div>
+<h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button></h3><div class="copy" id="pm-copy"></div><div class="cmeta" id="pm-cmeta"></div>
 <h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Upload</span><input type="file" id="gfx-file" accept="image/*" hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="cmeta" id="pm-gmeta"></div>
 </div>
 <div class="feed"><div class="fh"><span>Comments</span><label><input type="checkbox" id="pm-res"> Show resolved</label></div>
 <div class="list" id="pm-list"></div>
+<div class="rev" id="pm-rev"></div>
 <div class="newc" id="pm-new" style="display:none"></div></div>
 </div></div>
 <button id="selbtn" type="button">Comment</button>
