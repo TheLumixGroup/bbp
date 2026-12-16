@@ -526,7 +526,7 @@ function boot(DATA){
     planned.push(q);postById[q.id]=q;
   });
   function renderPlanned(){
-    var el=document.getElementById("planned"),h='<div class="ph">Planned posts <span class="pc">'+planned.length+'</span></div><div class="pnote">No date yet. Once a due date is set in Asana, the post moves onto the calendar.</div>';
+    var el=document.getElementById("planned"),h='<div class="ph">Planned posts <span class="pc">'+planned.length+'</span></div><div class="pnote">No planned post date. Lumix developing.</div>';
     if(!planned.length)h+='<div class="pe">Nothing is waiting for a date.</div>';
     planned.forEach(function(q){
       h+=chipHtml(q);
