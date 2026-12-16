@@ -489,8 +489,9 @@ async function afterAuth(){
   var e=await sb.auth.mfa.enroll({factorType:"totp"});
   if(e.error){show("login");msg("m-login",e.error.message);return}
   factorId=e.data.id;
-  var q=e.data.totp.qr_code;
-  $("qr").innerHTML=q.indexOf("<svg")===0?q:'<img alt="QR code" src="'+q+'">';
+  var q=e.data.totp.qr_code||"";
+  if(q.indexOf("data:image/svg+xml")===0){var comma=q.indexOf(",");q=q.slice(comma+1);try{q=decodeURIComponent(q)}catch(_){}}
+  $("qr").innerHTML=q.indexOf("<svg")>=0?q:"";
   $("secret").textContent=e.data.totp.secret;
   show("enroll");
 }
