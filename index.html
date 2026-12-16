@@ -135,9 +135,9 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #auth button{width:100%;padding:.8rem;border:0;border-radius:8px;background:#2d6a4f;color:#fff;font-weight:600;letter-spacing:.05em;cursor:pointer;font-size:.95rem}
 #auth button:disabled{opacity:.6}
 #auth .msg{color:#b00020;font-size:.88rem;min-height:1.2em;margin-bottom:.6rem}
-#auth .qr{margin:0 auto 1rem;width:180px;height:180px}
-#auth .qr svg,#auth .qr img{width:100%;height:100%}
-#auth code{display:block;word-break:break-all;background:#f7f7f7;padding:.5rem;border-radius:6px;font-size:.8rem;margin-bottom:1rem}
+#auth .qr{margin:0 auto 1rem;width:220px;height:220px;background:#fff;line-height:0}
+#auth .qr svg{display:block;width:220px;height:220px}
+#auth .secretrow{display:flex;gap:.5rem;align-items:stretch;margin-bottom:1rem}#auth code{flex:1;word-break:break-all;background:#eef0f2;color:#111;border:1px solid #d5d8dc;padding:.6rem .5rem;border-radius:6px;font-size:.9rem;font-weight:600;letter-spacing:.04em;text-align:center;user-select:all}#auth .copybtn{width:auto;padding:0 1rem;margin:0;background:#fff;color:#2d6a4f;border:1px solid #2d6a4f;letter-spacing:0;font-size:.85rem}
 #signout{position:fixed;top:10px;right:14px;z-index:50;background:none;border:1px solid #ccc;border-radius:6px;padding:4px 10px;font-size:.8rem;cursor:pointer;color:#444;display:none}
 </style>
 </head>
@@ -151,7 +151,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 </div>
 <div id="step-enroll" style="display:none">
 <p>Set up two-factor authentication. Scan this code with an authenticator app, then enter the 6-digit code.</p>
-<div class="qr" id="qr"></div><code id="secret"></code>
+<div class="qr" id="qr"></div><div class="secretrow"><code id="secret"></code><button type="button" class="copybtn" id="copy-secret">Copy</button></div>
 <form id="f-enroll"><input id="en-code" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" required><div class="msg" id="m-enroll"></div><button type="submit">VERIFY AND CONTINUE</button></form>
 </div>
 <div id="step-mfa" style="display:none">
@@ -493,7 +493,9 @@ async function afterAuth(){
   var qrOk=false;
   try{
     var qr=qrcode(0,"M");qr.addData(e.data.totp.uri);qr.make();
-    $("qr").innerHTML=qr.createSvgTag({cellSize:6,margin:4,scalable:true});
+    var n=qr.getModuleCount(),m=4,sz=n+m*2,d="";
+    for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(qr.isDark(r,c))d+="M"+(c+m)+" "+(r+m)+"h1v1h-1z";
+    $("qr").innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+sz+' '+sz+'" width="220" height="220" shape-rendering="crispEdges"><rect width="'+sz+'" height="'+sz+'" fill="#fff"/><path d="'+d+'" fill="#000"/></svg>';
     qrOk=true;
   }catch(_){}
   if(!qrOk){$("qr").innerHTML=""}
@@ -513,6 +515,11 @@ async function loadData(){
   $("auth").style.display="none";$("signout").style.display="block";
   boot(r.data.data);
 }
+$("copy-secret").addEventListener("click",async function(){
+  var t=$("secret").textContent,b=this;
+  try{await navigator.clipboard.writeText(t)}catch(_){var r=document.createRange();r.selectNodeContents($("secret"));var se=getSelection();se.removeAllRanges();se.addRange(r);document.execCommand("copy")}
+  b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1500);
+});
 $("f-login").addEventListener("submit",async function(ev){
   ev.preventDefault();msg("m-login","");
   var r=await sb.auth.signInWithPassword({email:$("em").value,password:$("pw").value});
