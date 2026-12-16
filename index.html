@@ -162,6 +162,9 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .main{overflow:auto;padding:22px 24px;border-right:1px solid var(--line)}
 #pm .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
 #pm .hd h2{margin:0;font-size:16px;line-height:1.3}
+#pm .hd .hdr{display:flex;align-items:center;gap:10px}
+#pm .exp{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+#pm .exp:hover{border-color:var(--ink)}
 #pm .hd small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
 #pm .x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;line-height:1}
 #pm h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
@@ -310,7 +313,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
   <div id="v-social" class="hide">
     <div class="bar-row">
       <button id="prevM">&larr;</button><b id="monLbl" style="color:var(--ink);font-size:15px;min-width:130px;text-align:center"></b><button id="nextM">&rarr;</button><button id="todayM">Today</button>
-      <span id="monCount"></span><select id="stFilter" aria-label="Filter by status"></select><button id="exportM" type="button" title="Download this month's posts that are ready for review">Export for review</button>
+      <span id="monCount"></span><select id="stFilter" aria-label="Filter by status"></select><button id="exportM" type="button" title="Download this month's posts that are ready for review">Export for review (Excel)</button>
     </div>
     <div class="bar-row" id="calKey"></div>
     <div class="socwrap"><div class="calcol"><div class="cal" id="cal"></div></div><aside id="planned"></aside></div>
@@ -604,18 +607,133 @@ function boot(DATA){
     if(!rv.error)rv.data.forEach(function(x){var o=rcount[x.post_key]||(rcount[x.post_key]={a:0,c:0});if(x.decision==="approved")o.a++;else o.c++});
     renderCal();
   }
-  function csvCell(v){v=v==null?"":String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+  /* ---------- file export helpers (no libraries): zip, xlsx, docx ---------- */
+  var CRCT=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+  function crc32(u){var c=0xFFFFFFFF;for(var i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+  function zipStore(files){
+    var enc=new TextEncoder(),parts=[],cen=[],off=0,dt=((2026-1980)<<9)|(12<<5)|16;
+    files.forEach(function(f){
+      var nb=enc.encode(f.name),u=typeof f.data==="string"?enc.encode(f.data):f.data,crc=crc32(u);
+      var lh=new DataView(new ArrayBuffer(30));
+      lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,0,true);lh.setUint16(12,dt,true);
+      lh.setUint32(14,crc,true);lh.setUint32(18,u.length,true);lh.setUint32(22,u.length,true);lh.setUint16(26,nb.length,true);lh.setUint16(28,0,true);
+      parts.push(new Uint8Array(lh.buffer),nb,u);
+      var ch=new DataView(new ArrayBuffer(46));
+      ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);ch.setUint16(12,0,true);ch.setUint16(14,dt,true);
+      ch.setUint32(16,crc,true);ch.setUint32(20,u.length,true);ch.setUint32(24,u.length,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+      cen.push(new Uint8Array(ch.buffer),nb);
+      off+=30+nb.length+u.length;
+    });
+    var csz=cen.reduce(function(a,b){return a+b.length},0),end=new DataView(new ArrayBuffer(22));
+    end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,csz,true);end.setUint32(16,off,true);
+    return new Blob(parts.concat(cen,[new Uint8Array(end.buffer)]));
+  }
+  function xe(v){return String(v==null?"":v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+  function colName(n){var s="";n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+  function xlsxBlob(rows,widths,sheet){
+    var sd=rows.map(function(r,ri){
+      return '<row r="'+(ri+1)+'">'+r.map(function(v,ci){
+        var ref=colName(ci)+(ri+1),st=ri===0?1:2;
+        return typeof v==="number"?'<c r="'+ref+'" s="'+st+'"><v>'+v+'</v></c>':'<c r="'+ref+'" s="'+st+'" t="inlineStr"><is><t xml:space="preserve">'+xe(v)+'</t></is></c>';
+      }).join("")+'</row>';
+    }).join("");
+    var H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    var NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    return zipStore([
+      {name:"[Content_Types].xml",data:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+      {name:"_rels/.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+      {name:"xl/workbook.xml",data:H+'<workbook '+NS+' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'+xe(sheet||"Posts")+'" sheetId="1" r:id="rId1"/></sheets></workbook>'},
+      {name:"xl/_rels/workbook.xml.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+      {name:"xl/styles.xml",data:H+'<styleSheet '+NS+'><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF103F57"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'},
+      {name:"xl/worksheets/sheet1.xml",data:H+'<worksheet '+NS+'><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'}).join("")+'</cols><sheetData>'+sd+'</sheetData></worksheet>'}
+    ]);
+  }
+  /* copy HTML (already sanitized) -> Word paragraphs */
+  function docxParas(html,addLink){
+    var box=document.createElement("div");box.innerHTML=html;
+    var out=[],cur=null;
+    function para(ind,pre){cur={ind:ind||0,runs:pre?[runXml(pre,{})]:[]};out.push(cur)}
+    function runXml(t,f){
+      var pr="";if(f.b)pr+="<w:b/>";if(f.i)pr+="<w:i/>";if(f.u)pr+='<w:u w:val="single"/>';
+      if(f.hl)pr+='<w:shd w:val="clear" w:color="auto" w:fill="'+f.hl+'"/>';
+      if(f.link)pr='<w:rStyle w:val="Hyperlink"/>'+pr;
+      var r='<w:r>'+(pr?'<w:rPr>'+pr+'</w:rPr>':'')+'<w:t xml:space="preserve">'+xe(t)+'</w:t></w:r>';
+      return f.link?'<w:hyperlink r:id="'+addLink(f.link)+'" w:history="1">'+r+'</w:hyperlink>':r;
+    }
+    function walk(n,f,ind){
+      [].forEach.call(n.childNodes,function(c){
+        if(c.nodeType===3){if(!cur)para(ind);if(c.data)cur.runs.push(runXml(c.data,f));return}
+        if(c.nodeType!==1)return;var t=c.tagName;
+        if(t==="BR"){if(!cur)para(ind);cur.runs.push("<w:r><w:br/></w:r>");return}
+        if(t==="P"){cur=null;para(ind);walk(c,f,ind);cur=null;return}
+        if(t==="UL"||t==="OL"){cur=null;var k=0;[].forEach.call(c.children,function(li){k++;para(ind+1,t==="UL"?"•\t":k+".\t");walk(li,f,ind+1);cur=null});return}
+        var nf=Object.assign({},f);
+        if(t==="B")nf.b=1;if(t==="I")nf.i=1;if(t==="U")nf.u=1;
+        if(t==="A")nf.link=c.getAttribute("href");
+        if(t==="SPAN"&&/\bhl\b/.test(c.className)){var hm=/h-([a-z]+)/.exec(c.className),hh=hm&&HL.filter(function(x){return x[0]===hm[1]})[0];if(hh)nf.hl=hh[1].slice(1)}
+        walk(c,nf,ind);
+      });
+    }
+    walk(box,{},0);
+    return out.filter(function(p){return p.runs.length}).map(function(p){
+      return '<w:p><w:pPr><w:spacing w:after="120"/>'+(p.ind?'<w:ind w:left="'+(p.ind*360)+'" w:hanging="360"/><w:tabs><w:tab w:val="left" w:pos="'+(p.ind*360)+'"/></w:tabs>':'')+'</w:pPr>'+p.runs.join("")+'</w:p>';
+    });
+  }
+  function imgSize(blob){return new Promise(function(res){var u=URL.createObjectURL(blob),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res([im.naturalWidth||1200,im.naturalHeight||630])};im.onerror=function(){URL.revokeObjectURL(u);res([1200,630])};im.src=u})}
+  async function docxBlob(p,copyHtml,gfx){
+    var rels=[],H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',files=[],n=0;
+    function addLink(h){n++;rels.push('<Relationship Id="rId'+(100+n)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="'+xe(h)+'" TargetMode="External"/>');return "rId"+(100+n)}
+    var body='<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t xml:space="preserve">'+xe(p.n)+'</w:t></w:r></w:p>';
+    var so=stOf(p),meta=[(p.due?d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}):"Date not set yet"),p.cat].concat(so?[so[0]]:[]).join("  ·  ");
+    body+='<w:p><w:pPr><w:pStyle w:val="Meta"/></w:pPr><w:r><w:t xml:space="preserve">'+xe(meta)+'</w:t></w:r></w:p>';
+    body+='<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Post copy</w:t></w:r></w:p>';
+    var paras=copyHtml?docxParas(copyHtml,addLink):[];
+    body+=paras.length?paras.join(""):'<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>No post copy yet.</w:t></w:r></w:p>';
+    body+='<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Graphic</w:t></w:r></w:p>';
+    if(!gfx.length)body+='<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>No graphic uploaded yet.</w:t></w:r></w:p>';
+    for(var k=0;k<gfx.length;k++){
+      var g=gfx[k],blob=null;
+      try{var rs=await fetch(g.url);if(rs.ok)blob=await rs.blob()}catch(_){}
+      if(!blob){body+='<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>Graphic '+(k+1)+' could not be embedded.</w:t></w:r></w:p>';continue}
+      var sz=await imgSize(blob),maxW=6*914400,maxH=8*914400,cx=sz[0]*9525,cy=sz[1]*9525,sc=Math.min(1,maxW/cx,maxH/cy);cx=Math.round(cx*sc);cy=Math.round(cy*sc);
+      var rid="rIdImg"+(k+1),isPng=/png/i.test(blob.type);
+      var buf=new Uint8Array(await blob.arrayBuffer());files.push({name:"word/media/image"+(k+1)+(isPng?".png":".jpg"),data:buf});
+      rels.push('<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image'+(k+1)+(isPng?".png":".jpg")+'"/>');
+      if(gfx.length>1)body+='<w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:rPr><w:color w:val="666666"/><w:sz w:val="18"/></w:rPr><w:t>Slide '+(k+1)+' of '+gfx.length+'</w:t></w:r></w:p>';
+      body+='<w:p><w:pPr><w:spacing w:after="200"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+(k+1)+'" name="Graphic '+(k+1)+'"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="'+(k+1)+'" name="graphic'+(k+1)+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+    }
+    var W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+    files.unshift(
+      {name:"[Content_Types].xml",data:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
+      {name:"_rels/.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+      {name:"word/_rels/document.xml.rels",data:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+rels.join("")+'</Relationships>'},
+      {name:"word/styles.xml",data:H+'<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="60"/></w:pPr><w:rPr><w:b/><w:color w:val="103F57"/><w:sz w:val="40"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Meta"><w:name w:val="Meta"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="240"/></w:pPr><w:rPr><w:color w:val="666666"/><w:sz w:val="20"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr><w:rPr><w:b/><w:color w:val="103F57"/><w:sz w:val="26"/></w:rPr></w:style><w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style></w:styles>'},
+      {name:"word/document.xml",data:H+'<w:document '+W+'><w:body>'+body+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>'}
+    );
+    return zipStore(files);
+  }
+  function saveBlob(blob,name){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000)}
   function plainCopy(c){
     var h=toHtml(c||"");if(!h)return "";
-    var box=document.createElement("div");box.innerHTML=h.replace(/<\/(p|li)>/gi,"</$1>\n").replace(/<br\s*\/?>/gi,"\n").replace(/<li>/gi,"\u2022 ");
+    var box=document.createElement("div");box.innerHTML=h.replace(/<\/(p|li)>/gi,"</$1>\n").replace(/<br\s*\/?>/gi,"\n").replace(/<li>/gi,"• ");
     return (box.textContent||"").replace(/\n{3,}/g,"\n\n").trim();
   }
+  $e("pm-word").onclick=async function(){
+    var p=cur;if(!p)return;var btn=this,old=btn.textContent;btn.disabled=true;btn.textContent="Preparing…";
+    try{
+      if(dirty)await saveCopy(p);
+      var html=toHtml(p.copy||"");
+      var blob=await docxBlob(p,html,(p.gfx||[]).filter(function(g){return g.url}));
+      saveBlob(blob,(clean(p.n).replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"post")+".docx");
+    }catch(e){alert("Could not export: "+(e.message||e))}
+    btn.disabled=false;btn.textContent=old;
+  };
   $e("exportM").onclick=async function(){
     var btn=this,y=cm.getUTCFullYear(),m=cm.getUTCMonth(),pre=y+"-"+("0"+(m+1)).slice(-2)+"-";
     var list=[];Object.keys(posts).sort().forEach(function(k){if(k.indexOf(pre)===0)posts[k].forEach(function(p){var so=stOf(p);if(so&&so[0]==="Ready for client review")list.push(p)})});
     var label=cm.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
     if(!list.length){alert("No posts are marked Ready for Client Review in "+label+".");return}
-    btn.disabled=true;var old=btn.textContent;btn.textContent="Exporting\u2026";
+    btn.disabled=true;var old=btn.textContent;btn.textContent="Exporting…";
     try{
       var ids=list.map(function(p){return p.id}),copy={},gcount={},rev={},open={};
       var r1=await sbc.from("post_copy").select("post_key,copy").in("post_key",ids);if(r1.data)r1.data.forEach(function(x){copy[x.post_key]=x.copy});
@@ -623,13 +741,8 @@ function boot(DATA){
       var r3=await sbc.from("post_reviews").select("post_key,email,decision").in("post_key",ids);if(r3.data)r3.data.forEach(function(x){(rev[x.post_key]=rev[x.post_key]||[]).push(who(x.email)+": "+(x.decision==="approved"?"Approved":"Needs changes"))});
       var r4=await sbc.from("social_comments").select("post_key,resolved,parent_id").in("post_key",ids);if(r4.data)r4.data.forEach(function(x){if(!x.parent_id&&!x.resolved)open[x.post_key]=(open[x.post_key]||0)+1});
       var rows=[["Post date","Day","Post","Category","Status","Post copy","Graphics","Reviewer decisions","Open comments"]];
-      list.forEach(function(p){
-        var dd=d(p.due);
-        rows.push([p.due,dd.toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"}),p.n,p.cat,"Ready for client review",plainCopy(copy[p.id]),gcount[p.id]||0,(rev[p.id]||[]).join("; "),open[p.id]||0]);
-      });
-      var csv="\uFEFF"+rows.map(function(r){return r.map(csvCell).join(",")}).join("\r\n");
-      var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
-      a.download="bbp-posts-for-review-"+pre.slice(0,-1)+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+      list.forEach(function(p){rows.push([p.due,d(p.due).toLocaleDateString("en-US",{weekday:"long",timeZone:"UTC"}),p.n,p.cat,"Ready for client review",plainCopy(copy[p.id]),gcount[p.id]||0,(rev[p.id]||[]).join("; "),open[p.id]||0])});
+      saveBlob(xlsxBlob(rows,[12,12,38,18,22,70,10,30,14],label),"bbp-posts-for-review-"+pre.slice(0,-1)+".xlsx");
     }catch(e){alert("Could not export: "+(e.message||e))}
     btn.disabled=false;btn.textContent=old;
   };
@@ -1032,7 +1145,7 @@ function boot(DATA){
 </script>
 <div id="pm" aria-hidden="true"><div class="box" role="dialog" aria-modal="true">
 <div class="main">
-<div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></div>
+<div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><span class="hdr"><button type="button" id="pm-word" class="exp" title="Download this post's copy and graphics as a Word document">Export to Word</button><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></span></div>
 <h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button></h3><div class="copy" id="pm-copy"></div><div class="cmeta" id="pm-cmeta"></div>
 <h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><button type="button" class="gen" id="gfx-dl" style="margin-right:14px">Download</button><button type="button" class="gen" id="gfx-rm" style="margin-right:14px">Remove</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Add images</span><input type="file" id="gfx-file" accept="image/*" multiple hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="thumbs" id="pm-thumbs"></div><div class="cmeta" id="pm-gmeta"></div>
 </div>
