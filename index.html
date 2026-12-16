@@ -152,6 +152,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .hd small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
 #pm .x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;line-height:1}
 #pm h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+#pm h3 .gen{float:right;border:0;background:none;color:var(--accent);font:inherit;font-size:12px;text-transform:none;letter-spacing:0;cursor:pointer;padding:0}
 #pm .copy{white-space:pre-wrap;line-height:1.6;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--panel);min-height:90px;margin-bottom:22px}
 #pm .copy.empty{color:var(--mute);font-style:italic}
 #pm mark{background:color-mix(in srgb,var(--gold) 45%,transparent);color:inherit;border-radius:2px;cursor:pointer;padding:0}
@@ -530,7 +531,7 @@ function boot(DATA){
     var an=roots("copy").filter(function(c){return c.anchor&&!c.resolved&&c.anchor.end<=txt.length}).sort(function(a,b){return a.anchor.start-b.anchor.start});
     var h="",pos=0;
     an.forEach(function(c){var a=c.anchor;if(a.start<pos)return;h+=esc(txt.slice(pos,a.start))+'<mark data-cid="'+c.id+'" class="'+(selId===c.id?"on":"")+'">'+esc(txt.slice(a.start,a.end))+'</mark>';pos=a.end});
-    if(draft&&draft.target==="copy"&&draft.start>=pos){h+=esc(txt.slice(pos,draft.start))+'<mark class="on">'+esc(txt.slice(draft.start,draft.end))+'</mark>';pos=draft.end}
+    if(draft&&draft.target==="copy"&&draft.start!=null&&draft.start>=pos){h+=esc(txt.slice(pos,draft.start))+'<mark class="on">'+esc(txt.slice(draft.start,draft.end))+'</mark>';pos=draft.end}
     el.innerHTML=h+esc(txt.slice(pos));
   }
   function drawGfx(){
@@ -538,7 +539,7 @@ function boot(DATA){
     var h=cur.img?'<img alt="Post graphic" src="'+esc(cur.img).replace(/"/g,"&quot;")+'">':'Graphic will appear here once it has been added. Click to drop a comment pin.';
     var n=0;
     roots("graphic").forEach(function(c){if(c.anchor&&!c.resolved){n++;h+='<span class="pin'+(selId===c.id?" on":"")+'" data-cid="'+c.id+'" style="left:'+c.anchor.x+'%;top:'+c.anchor.y+'%">'+n+'</span>'}});
-    if(draft&&draft.target==="graphic")h+='<span class="pin new" style="left:'+draft.x+'%;top:'+draft.y+'%">+</span>';
+    if(draft&&draft.target==="graphic"&&draft.x!=null)h+='<span class="pin new" style="left:'+draft.x+'%;top:'+draft.y+'%">+</span>';
     el.innerHTML=h;
   }
   function cmHtml(c){return '<div class="cm"><b>'+esc(who(c.author_email))+'</b><time>'+ago(c.created_at)+'</time><div>'+esc(c.body)+'</div></div>'}
@@ -549,7 +550,7 @@ function boot(DATA){
     all.forEach(function(c){
       if(c.resolved&&!showRes)return;
       var reps=cms.filter(function(x){return x.parent_id===c.id});
-      var q=c.target==="copy"&&c.anchor?'<div class="q">“'+esc(c.anchor.quote||"")+'”</div>':(c.target==="graphic"?'<div class="q">'+(pn[c.id]?"Pin "+pn[c.id]+" on graphic":"Graphic")+'</div>':"");
+      var q=c.target==="copy"?(c.anchor?'<div class="q">“'+esc(c.anchor.quote||"")+'”</div>':'<div class="q">Post copy</div>'):'<div class="q">'+(pn[c.id]?"Pin "+pn[c.id]+" on graphic":"Graphic")+'</div>';
       h+='<div class="th'+(selId===c.id?" on":"")+(c.resolved?" res":"")+'" data-cid="'+c.id+'">'+q+cmHtml(c)+reps.map(function(r){return '<div class="rp">'+cmHtml(r)+'</div>'}).join("")+
         '<div class="acts"><button data-act="reply" data-id="'+c.id+'">Reply</button><button data-act="res" data-id="'+c.id+'">'+(c.resolved?"Reopen":"Resolve")+'</button></div>'+
         (c.resolved&&c.resolved_by?'<div class="hint" style="margin-top:4px">Resolved by '+esc(who(c.resolved_by))+'</div>':'')+
@@ -559,7 +560,7 @@ function boot(DATA){
     var nc=$e("pm-new");
     if(draft){
       nc.style.display="block";
-      nc.innerHTML=(draft.target==="copy"?'<div class="q hint" style="border-left:3px solid var(--gold);padding-left:8px;margin-bottom:6px;font-style:italic">“'+esc(draft.quote)+'”</div>':'<div class="hint" style="margin-bottom:6px">Comment on the graphic</div>')+
+      nc.innerHTML=(draft.target==="copy"?(draft.quote?'<div class="q hint" style="border-left:3px solid var(--gold);padding-left:8px;margin-bottom:6px;font-style:italic">“'+esc(draft.quote)+'”</div>':'<div class="hint" style="margin-bottom:6px">Comment on the post copy</div>'):'<div class="hint" style="margin-bottom:6px">Comment on the graphic</div>')+
         '<textarea id="nc-t" placeholder="Add a comment"></textarea><div class="row" style="display:flex;gap:8px;margin-top:6px"><button class="btn" data-act="post">Comment</button><button class="btn ghost" data-act="cancel">Cancel</button></div>';
       var ta=$e("nc-t");if(ta)ta.focus();
     }else{nc.style.display="none";nc.innerHTML=""}
@@ -574,6 +575,8 @@ function boot(DATA){
   $e("pm").addEventListener("mousedown",function(e){if(e.target===$e("pm"))closePost()});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&cur)closePost()});
   $e("pm-res").onchange=drawFeed;
+  $e("gen-copy").onclick=function(){draft={target:"copy"};selId=null;draw()};
+  $e("gen-gfx").onclick=function(){draft={target:"graphic"};selId=null;draw()};
   function selectC(id){selId=id;draw();var t=$e("pm-list").querySelector('[data-cid="'+id+'"]');if(t)t.scrollIntoView({block:"nearest"})}
   $e("pm-copy").addEventListener("click",function(e){var m=e.target.closest("mark[data-cid]");if(m)selectC(m.getAttribute("data-cid"))});
   $e("pm-gfx").addEventListener("click",function(e){
@@ -606,7 +609,7 @@ function boot(DATA){
     else if(act==="post"){
       var t=$e("nc-t").value.trim();if(!t||!draft)return;
       b.disabled=true;
-      var row=draft.target==="copy"?{target:"copy",anchor:{start:draft.start,end:draft.end,quote:draft.quote},body:t}:{target:"graphic",anchor:{x:draft.x,y:draft.y},body:t};
+      var row=draft.target==="copy"?{target:"copy",anchor:draft.quote?{start:draft.start,end:draft.end,quote:draft.quote}:null,body:t}:{target:"graphic",anchor:draft.x!=null?{x:draft.x,y:draft.y}:null,body:t};
       if(await addComment(row)){draft=null;await refresh();loadCounts()}else b.disabled=false;
     }
     else if(act==="reply"){var f=$e("rp-"+id);f.style.display="block";f.querySelector("textarea").focus()}
@@ -645,8 +648,8 @@ function boot(DATA){
 <div id="pm" aria-hidden="true"><div class="box" role="dialog" aria-modal="true">
 <div class="main">
 <div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></div>
-<h3>Post Copy</h3><div class="copy" id="pm-copy"></div>
-<div class="gfx" id="pm-gfx"></div>
+<h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button></h3><div class="copy" id="pm-copy"></div>
+<h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button></h3><div class="gfx" id="pm-gfx"></div>
 </div>
 <div class="feed"><div class="fh"><span>Comments</span><label><input type="checkbox" id="pm-res"> Show resolved</label></div>
 <div class="list" id="pm-list"></div>
