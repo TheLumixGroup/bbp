@@ -177,7 +177,8 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
 #pm .hd h2{margin:0;font-size:16px;line-height:1.3}
 #pm .hd .hdr{display:flex;align-items:center;gap:10px}
-#pm .exp{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+#pm .exp svg{display:block;flex:none}
+#pm .exp{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;line-height:1;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
 #pm .exp:hover{border-color:var(--ink)}
 #pm .hd small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
 #pm .x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;line-height:1}
@@ -776,14 +777,14 @@ function boot(DATA){
     return (box.textContent||"").replace(/\n{3,}/g,"\n\n").trim();
   }
   $e("pm-word").onclick=async function(){
-    var p=cur;if(!p)return;var btn=this,old=btn.textContent;btn.disabled=true;btn.textContent="Preparing…";
+    var p=cur;if(!p)return;var btn=this,old=btn.innerHTML;btn.disabled=true;btn.textContent="Preparing…";
     try{
       if(dirty)await saveCopy(p);
       var html=toHtml(p.copy||"");
       var blob=await docxBlob(p,html,(p.gfx||[]).filter(function(g){return g.url}));
       saveBlob(blob,(clean(p.n).replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"post")+".docx");
     }catch(e){alert("Could not export: "+(e.message||e))}
-    btn.disabled=false;btn.textContent=old;
+    btn.disabled=false;btn.innerHTML=old;
   };
   $e("exportM").onclick=async function(){
     var btn=this,y=cm.getUTCFullYear(),m=cm.getUTCMonth(),pre=y+"-"+("0"+(m+1)).slice(-2)+"-";
@@ -1249,7 +1250,7 @@ function boot(DATA){
 </script>
 <div id="pm" aria-hidden="true"><div class="box" role="dialog" aria-modal="true">
 <div class="main">
-<div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><span class="hdr"><button type="button" id="pm-word" class="exp" title="Download this post's copy and graphics as a Word document">Export to Word</button><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></span></div>
+<div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><span class="hdr"><button type="button" id="pm-word" class="exp" title="Download this post's copy and graphics as a Word document"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg> Export</button><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></span></div>
 <h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button></h3><div class="copy" id="pm-copy"></div><div class="cmeta" id="pm-cmeta"></div>
 <h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><button type="button" class="gen" id="gfx-dl" style="margin-right:14px">Download</button><button type="button" class="gen" id="gfx-rm" style="margin-right:14px">Remove</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Add images</span><input type="file" id="gfx-file" accept="image/*" multiple hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="thumbs" id="pm-thumbs"></div><div class="cmeta" id="pm-gmeta"></div>
 </div>
