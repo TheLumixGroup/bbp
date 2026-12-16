@@ -157,7 +157,13 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 #pm .x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;line-height:1}
 #pm h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 #pm h3 .gen{float:right;border:0;background:none;color:var(--accent);font:inherit;font-size:12px;text-transform:none;letter-spacing:0;cursor:pointer;padding:0}
-#pm .copy{white-space:pre-wrap;line-height:1.6;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--panel);min-height:90px;margin-bottom:22px}
+#pm .copy{white-space:pre-wrap;line-height:1.6;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--panel);min-height:90px;margin-bottom:6px}
+#pm .cmeta{font-size:11.5px;color:var(--mute);min-height:14px;margin-bottom:18px}
+#pm .copy textarea{min-height:200px;background:var(--bg);white-space:pre-wrap}
+#pm .copy .row{display:flex;gap:8px;margin-top:8px;white-space:normal}
+#pm .gfx.has{aspect-ratio:auto;display:block;cursor:crosshair}
+#pm .gfx.has img{width:100%;height:auto;display:block}
+#pm .gfx.busy{opacity:.6}
 #pm .copy.empty{color:var(--mute);font-style:italic}
 #pm mark{background:color-mix(in srgb,var(--gold) 45%,transparent);color:inherit;border-radius:2px;cursor:pointer;padding:0}
 #pm mark.on{outline:2px solid var(--gold)}
@@ -517,12 +523,20 @@ function boot(DATA){
     renderCal();
   }
   var cur=null, cms=[], draft=null, selId=null;
+  var canEdit=false,editing=false;
+  if(sbc)sbc.from("copy_editors").select("user_id").maybeSingle().then(function(r){canEdit=!!(r.data&&r.data.user_id)});
+  async function loadContent(p){
+    var r=await Promise.all([sbc.from("post_copy").select("copy,updated_by,updated_at").eq("post_key",p.id).maybeSingle(),sbc.from("post_graphic").select("path,uploaded_by,updated_at").eq("post_key",p.id).maybeSingle()]);
+    p.hasCopyRow=!!(r[0].data);p.hasGfxRow=!!(r[1].data);
+    if(r[0].data){p.copy=r[0].data.copy;p.copyBy=r[0].data.updated_by;p.copyAt=r[0].data.updated_at}
+    if(r[1].data){p.imgBy=r[1].data.uploaded_by;p.imgAt=r[1].data.updated_at;var u=await sbc.storage.from("post-graphics").createSignedUrl(r[1].data.path,3600);p.imgUrl=u.data?u.data.signedUrl:""}
+  }
   function openPost(p){
-    cur=p;draft=null;selId=null;
+    cur=p;draft=null;selId=null;editing=false;
     $e("pm-title").textContent=p.n.replace(/^(LinkedIn Posts?|Company)\s*:\s*/i,"");
     $e("pm-sub").innerHTML=esc(p.cat+" · "+d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}))+(stOf(p)?'<span class="stpill" style="--sc:'+stOf(p)[1]+'">'+stOf(p)[0]+'</span>':"");
     $e("pm").classList.add("open");$e("pm").setAttribute("aria-hidden","false");
-    refresh();
+    loadContent(p).catch(function(){}).then(function(){if(cur===p)refresh()});
   }
   function closePost(){$e("pm").classList.remove("open");$e("pm").setAttribute("aria-hidden","true");cur=null;$e("selbtn").style.display="none";loadCounts()}
   async function refresh(){
@@ -533,19 +547,35 @@ function boot(DATA){
     draw();
   }
   function roots(t){return cms.filter(function(c){return !c.parent_id&&c.target===t})}
+  function resolveAnchor(c,txt){
+    var a=c.anchor;if(!a||a.quote==null)return null;
+    if(txt.slice(a.start,a.end)===a.quote)return{start:a.start,end:a.end};
+    var k=txt.indexOf(a.quote);return k>=0?{start:k,end:k+a.quote.length}:null;
+  }
   function drawCopy(){
     var el=$e("pm-copy"),txt=cur.copy||"";
-    if(!txt){el.className="copy empty";el.textContent="Post copy will appear here once it has been added.";return}
+    $e("edit-copy").style.display=canEdit&&!editing?"":"none";
+    $e("pm-cmeta").textContent=cur.copyBy?"Last edited by "+who(cur.copyBy)+" \u00b7 "+ago(cur.copyAt):(canEdit?"":"Only approved editors can change the post copy.");
+    if(editing){
+      el.className="copy";
+      el.innerHTML='<textarea id="ce-t" rows="9" maxlength="10000"></textarea><div class="row"><button class="btn" data-act="savecopy">Save copy</button><button class="btn ghost" data-act="cancelcopy">Cancel</button></div>';
+      $e("ce-t").value=txt;$e("ce-t").focus();return;
+    }
+    if(!txt){el.className="copy empty";el.textContent=canEdit?"No post copy yet. Click Edit to add it.":"Post copy will appear here once it has been added.";return}
     el.className="copy";
-    var an=roots("copy").filter(function(c){return c.anchor&&!c.resolved&&c.anchor.end<=txt.length}).sort(function(a,b){return a.anchor.start-b.anchor.start});
+    var an=[];roots("copy").forEach(function(c){if(c.resolved)return;var r=resolveAnchor(c,txt);if(r)an.push({c:c,r:r})});
+    an.sort(function(a,b){return a.r.start-b.r.start});
     var h="",pos=0;
-    an.forEach(function(c){var a=c.anchor;if(a.start<pos)return;h+=esc(txt.slice(pos,a.start))+'<mark data-cid="'+c.id+'" class="'+(selId===c.id?"on":"")+'">'+esc(txt.slice(a.start,a.end))+'</mark>';pos=a.end});
+    an.forEach(function(x){var a=x.r;if(a.start<pos)return;h+=esc(txt.slice(pos,a.start))+'<mark data-cid="'+x.c.id+'" class="'+(selId===x.c.id?"on":"")+'">'+esc(txt.slice(a.start,a.end))+'</mark>';pos=a.end});
     if(draft&&draft.target==="copy"&&draft.start!=null&&draft.start>=pos){h+=esc(txt.slice(pos,draft.start))+'<mark class="on">'+esc(txt.slice(draft.start,draft.end))+'</mark>';pos=draft.end}
     el.innerHTML=h+esc(txt.slice(pos));
   }
   function drawGfx(){
     var el=$e("pm-gfx");
-    var h=cur.img?'<img alt="Post graphic" src="'+esc(cur.img).replace(/"/g,"&quot;")+'">':'Graphic will appear here once it has been added. Click to drop a comment pin.';
+    var src=cur.imgUrl||cur.img;el.className="gfx"+(src?" has":"");
+    $e("gfx-up-t").textContent=src?"Replace":"Upload";
+    $e("pm-gmeta").textContent=cur.imgBy?"Uploaded by "+who(cur.imgBy)+" \u00b7 "+ago(cur.imgAt):"";
+    var h=src?'<img alt="Post graphic" src="'+esc(src).replace(/"/g,"&quot;")+'">':'Graphic will appear here once it has been added. Click to drop a comment pin.';
     var n=0;
     roots("graphic").forEach(function(c){if(c.anchor&&!c.resolved){n++;h+='<span class="pin'+(selId===c.id?" on":"")+'" data-cid="'+c.id+'" style="left:'+c.anchor.x+'%;top:'+c.anchor.y+'%">'+n+'</span>'}});
     if(draft&&draft.target==="graphic"&&draft.x!=null)h+='<span class="pin new" style="left:'+draft.x+'%;top:'+draft.y+'%">+</span>';
@@ -559,7 +589,7 @@ function boot(DATA){
     all.forEach(function(c){
       if(c.resolved&&!showRes)return;
       var reps=cms.filter(function(x){return x.parent_id===c.id});
-      var q=c.target==="copy"?(c.anchor?'<div class="q">“'+esc(c.anchor.quote||"")+'”</div>':'<div class="q">Post copy</div>'):'<div class="q">'+(pn[c.id]?"Pin "+pn[c.id]+" on graphic":"Graphic")+'</div>';
+      var q=c.target==="copy"?(c.anchor?'<div class="q">“'+esc(c.anchor.quote||"")+'”'+(cur.copy&&!resolveAnchor(c,cur.copy)?' <span style="font-style:normal">(text has changed)</span>':'')+'</div>':'<div class="q">Post copy</div>'):'<div class="q">'+(pn[c.id]?"Pin "+pn[c.id]+" on graphic":"Graphic")+'</div>';
       h+='<div class="th'+(selId===c.id?" on":"")+(c.resolved?" res":"")+'" data-cid="'+c.id+'">'+q+cmHtml(c)+reps.map(function(r){return '<div class="rp">'+cmHtml(r)+'</div>'}).join("")+
         '<div class="acts"><button data-act="reply" data-id="'+c.id+'">Reply</button><button data-act="res" data-id="'+c.id+'">'+(c.resolved?"Reopen":"Resolve")+'</button></div>'+
         (c.resolved&&c.resolved_by?'<div class="hint" style="margin-top:4px">Resolved by '+esc(who(c.resolved_by))+'</div>':'')+
@@ -584,6 +614,28 @@ function boot(DATA){
   $e("pm").addEventListener("mousedown",function(e){if(e.target===$e("pm"))closePost()});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&cur)closePost()});
   $e("pm-res").onchange=drawFeed;
+  $e("edit-copy").onclick=function(){editing=true;draft=null;drawCopy()};
+  $e("gfx-file").addEventListener("change",async function(){
+    var f=this.files&&this.files[0];this.value="";if(!f||!cur)return;
+    if(!/^image\//.test(f.type)){alert("Please choose an image file.");return}
+    var p=cur,box=$e("pm-gfx");box.classList.add("busy");
+    try{
+      var blob=await resizeImage(f,1600);
+      var path=p.id+"/"+Date.now()+".jpg";
+      var up=await sbc.storage.from("post-graphics").upload(path,blob,{contentType:"image/jpeg"});
+      if(up.error)throw up.error;
+      var q=p.hasGfxRow?await sbc.from("post_graphic").update({path:path,updated_at:new Date().toISOString()}).eq("post_key",p.id):await sbc.from("post_graphic").insert({post_key:p.id,path:path});
+      if(q.error)throw q.error;
+      await loadContent(p);
+    }catch(e){alert("Could not upload graphic: "+(e.message||e))}
+    box.classList.remove("busy");if(cur===p)draw();
+  });
+  function resizeImage(file,maxW){return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){var w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,maxW/w);var c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(function(b){b?res(b):rej(new Error("Could not process image"))},"image/jpeg",0.9)};
+    im.onerror=function(){URL.revokeObjectURL(url);rej(new Error("Could not read that image"))};
+    im.src=url;
+  })}
   $e("gen-copy").onclick=function(){draft={target:"copy"};selId=null;draw()};
   $e("gen-gfx").onclick=function(){draft={target:"graphic"};selId=null;draw()};
   function selectC(id){selId=id;draw();var t=$e("pm-list").querySelector('[data-cid="'+id+'"]');if(t)t.scrollIntoView({block:"nearest"})}
@@ -599,7 +651,7 @@ function boot(DATA){
   function offsetIn(root,node,off){var r=document.createRange();r.selectNodeContents(root);r.setEnd(node,off);return r.toString().length}
   document.addEventListener("selectionchange",function(){
     var sel=getSelection(),b=$e("selbtn"),cp=$e("pm-copy");
-    if(!cur||!sel||sel.isCollapsed||!sel.rangeCount||!cp.contains(sel.anchorNode)||!cp.contains(sel.focusNode)||cp.classList.contains("empty")){b.style.display="none";selInfo=null;return}
+    if(!cur||editing||!sel||sel.isCollapsed||!sel.rangeCount||!cp.contains(sel.anchorNode)||!cp.contains(sel.focusNode)||cp.classList.contains("empty")){b.style.display="none";selInfo=null;return}
     var rg=sel.getRangeAt(0),a=offsetIn(cp,rg.startContainer,rg.startOffset),z=offsetIn(cp,rg.endContainer,rg.endOffset);
     if(z<=a){b.style.display="none";return}
     selInfo={start:a,end:z,quote:cur.copy.slice(a,z)};
@@ -615,6 +667,13 @@ function boot(DATA){
     var b=e.target.closest("button[data-act]");if(!b)return;
     var act=b.getAttribute("data-act"),id=b.getAttribute("data-id");
     if(act==="cancel"){draft=null;draw()}
+    else if(act==="cancelcopy"){editing=false;drawCopy()}
+    else if(act==="savecopy"){
+      var nt=$e("ce-t").value,p=cur;b.disabled=true;
+      var q=p.hasCopyRow?await sbc.from("post_copy").update({copy:nt}).eq("post_key",p.id):await sbc.from("post_copy").insert({post_key:p.id,copy:nt});
+      if(q.error){alert("Could not save: "+q.error.message);b.disabled=false;return}
+      editing=false;await loadContent(p);if(cur===p)draw();
+    }
     else if(act==="post"){
       var t=$e("nc-t").value.trim();if(!t||!draft)return;
       b.disabled=true;
@@ -657,8 +716,8 @@ function boot(DATA){
 <div id="pm" aria-hidden="true"><div class="box" role="dialog" aria-modal="true">
 <div class="main">
 <div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></div>
-<h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button></h3><div class="copy" id="pm-copy"></div>
-<h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button></h3><div class="gfx" id="pm-gfx"></div>
+<h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button><button type="button" class="gen" id="edit-copy" style="margin-right:14px;display:none">Edit</button></h3><div class="copy" id="pm-copy"></div><div class="cmeta" id="pm-cmeta"></div>
+<h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Upload</span><input type="file" id="gfx-file" accept="image/*" hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="cmeta" id="pm-gmeta"></div>
 </div>
 <div class="feed"><div class="fh"><span>Comments</span><label><input type="checkbox" id="pm-res"> Show resolved</label></div>
 <div class="list" id="pm-list"></div>
