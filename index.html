@@ -498,9 +498,10 @@ function boot(DATA){
   var seen={};
   function pkey(n){return clean(n).toLowerCase().replace(/^(linkedin post|company)\s*:\s*/,"").replace(/[^a-z0-9]+/g," ").trim()}
   function addPost(t,cat){
-    if(!t.due)return;
+    /* calendar date is the Asana "Post Date"; due date is internal drafting only */
+    if(!t.post)return;
     var k=pkey(t.name); if(seen[k])return; seen[k]=1;
-    (posts[t.due]=posts[t.due]||[]).push({id:t.gid||(k+"|"+t.due),due:t.due,col:cat[1],n:clean(t.name),cat:cat[0],copy:t.copy||"",img:t.image||"",st:t.status||""});
+    (posts[t.post]=posts[t.post]||[]).push({id:t.gid||(k+"|"+t.post),due:t.post,col:cat[1],n:clean(t.name),cat:cat[0],copy:t.copy||"",img:t.image||"",st:t.status||""});
   }
   function addPosts(list,cat){
     list.forEach(function(p){p.tasks.forEach(function(t){if(kind(t.name)==="li")addPost(t,cat)})});
@@ -534,15 +535,19 @@ function boot(DATA){
   (DATA.planned||[]).forEach(function(t){
     var cat=t.cat==="who"?CATS.who:CATS.solving;
     var q={id:t.gid||("pl|"+pkey(t.name)),due:"",col:cat[1],n:clean(t.name),cat:cat[0],copy:"",st:t.status||"",subs:t.tasks||[]};
+    q.sort=t.due||(t.tasks||[]).map(function(x){return x.due||""}).filter(Boolean).sort()[0]||"9999";
     planned.push(q);postById[q.id]=q;
   });
+  planned.sort(function(a,b){return a.sort<b.sort?-1:a.sort>b.sort?1:0});
+  var PLAN_MAX=5;
   function renderPlanned(){
     var el=document.getElementById("planned"),h='<div class="ph">Planned posts <span class="pc">'+planned.length+'</span></div><div class="pnote">No planned post date. Lumix developing.</div>';
     if(!planned.length)h+='<div class="pe">Nothing is waiting for a date.</div>';
-    planned.forEach(function(q){
+    planned.slice(0,PLAN_MAX).forEach(function(q){
       h+=chipHtml(q);
-      if(q.subs&&q.subs.length)h+='<div class="subs">'+q.subs.map(function(x){return '<div><span>'+esc(clean(x.name))+'</span>'+(x.due?'<time>'+fmt(x.due)+'</time>':'')+'</div>'}).join("")+'</div>';
+      if(q.subs&&q.subs.length)h+='<div class="subs">'+q.subs.map(function(x){return '<div><span>'+esc(clean(x.name))+'</span></div>'}).join("")+'</div>';
     });
+    if(planned.length>PLAN_MAX)h+='<div class="pe">+ '+(planned.length-PLAN_MAX)+' more planned in Asana</div>';
     el.innerHTML=h;
   }
   function renderCal(){
