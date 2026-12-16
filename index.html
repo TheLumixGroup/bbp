@@ -530,9 +530,9 @@ function boot(DATA){
   function titleOf(n){return n.replace(/^\[[^\]]+\]\s*/,"").replace(/^(LI|Web|PR|Con|Article):\s*/i,"").trim()}
   function addPost(t,cat,type,explicit){
     /* calendar date is the Asana "Post Date"; due date is internal drafting only.
-       A completed task counts as posted/published: it stays on the calendar (Post Date, else its due date). */
+       A completed task with a Post Date counts as posted/published and stays on the calendar. No Post Date, no calendar entry. */
     type=type||"li";
-    var date=t.post||(explicit&&t.completed&&t.due?t.due:"");
+    var date=t.post||"";
     if(!date)return;
     var k=type+"|"+pkey(t.name); if(seen[k])return; seen[k]=1;
     var st=explicit&&t.completed?(type==="li"?"Posted":"Published"):(t.status||"");
