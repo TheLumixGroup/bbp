@@ -527,20 +527,23 @@ function boot(DATA){
   var TYPES={li:"LinkedIn",web:"Website",pr:"Press release",con:"Conference",article:"Article"};
   var OTHERCOL="#5b7083";
   function titleOf(n){return n.replace(/^\[[^\]]+\]\s*/,"").replace(/^(LI|Web|PR|Con|Article):\s*/i,"").trim()}
-  function addPost(t,cat,type){
-    /* calendar date is the Asana "Post Date"; due date is internal drafting only */
+  function addPost(t,cat,type,explicit){
+    /* calendar date is the Asana "Post Date"; due date is internal drafting only.
+       A completed task counts as posted/published: it stays on the calendar (Post Date, else its due date). */
     type=type||"li";
-    if(!t.post)return;
+    var date=t.post||(explicit&&t.completed&&t.due?t.due:"");
+    if(!date)return;
     var k=type+"|"+pkey(t.name); if(seen[k])return; seen[k]=1;
-    (posts[t.post]=posts[t.post]||[]).push({id:t.gid||(k+"|"+t.post),type:type,due:t.post,col:cat[1],n:titleOf(t.name),cat:cat[0],copy:t.copy||"",img:t.image||"",st:t.status||""});
+    var st=explicit&&t.completed?(type==="li"?"Posted":"Published"):(t.status||"");
+    (posts[date]=posts[date]||[]).push({id:t.gid||(k+"|"+date),type:type,due:date,col:cat[1],n:titleOf(t.name),cat:cat[0],copy:t.copy||"",img:t.image||"",st:st});
   }
   function addPosts(list,cat){
     list.forEach(function(p){p.tasks.forEach(function(t){if(kind(t.name)==="li")addPost(t,cat)})});
   }
   /* Posts that live directly in the Asana Social Media section (optional data.social list) */
-  (DATA.social||[]).forEach(function(t){addPost(t,t.cat==="who"?CATS.who:CATS.solving)});
+  (DATA.social||[]).forEach(function(t){addPost(t,t.cat==="who"?CATS.who:CATS.solving,"li",true)});
   /* other content types (Web:, PR:, Con:, Article:) - shown on the calendar only, not clickable */
-  (DATA.other||[]).forEach(function(t){var ar=t.type==="article";addPost(t,ar?CATS.solving:["",OTHERCOL],t.type)});
+  (DATA.other||[]).forEach(function(t){var ar=t.type==="article";addPost(t,ar?CATS.solving:["",OTHERCOL],t.type,true)});
   addPosts((DATA.hub?[DATA.hub]:[]).concat(DATA.standalone||[]),CATS.solving);
   addPosts(DATA.pillars.reduce(function(a,pl){return a.concat(pl.articles)},[]),CATS.solving);
   addPosts(DATA.company,CATS.who);
@@ -554,18 +557,18 @@ function boot(DATA){
   cm=new Date(curM); if(curM<firstM)firstM=new Date(curM); if(curM>lastM)lastM=new Date(curM);
   var postById={}; Object.keys(posts).forEach(function(k){posts[k].forEach(function(p){postById[p.id]=p})});
   var ccount={};
-  var STATUS=[["Not started","#8a8a85"],["In progress","#2f80c0"],["Ready for client review","#d9941e"],["Approved","#2f9e5f"]];
-  var STC={};STATUS.forEach(function(x){STC[x[0].toLowerCase()]=x});
+  var STATUS=[["Not started","#8a8a85"],["In progress","#2f80c0"],["Ready for client review","#d9941e"],["Approved","#2f9e5f"],["Posted","#7a5cb0"]];
+  var STC={};STATUS.forEach(function(x){STC[x[0].toLowerCase()]=x});STC["published"]=["Published","#7a5cb0"];
   function stOf(p){return STC[(p.st||"").toLowerCase()]||null}
   /* filters: empty set = show everything */
   var fTypes={},fStatus={};
   function nSel(o){return Object.keys(o).filter(function(k){return o[k]}).length}
-  function shown(q){var t=nSel(fTypes)?fTypes[q.type||"li"]:true;if(!t)return false;if(nSel(fStatus)){var so=stOf(q);if(!so||!fStatus[so[0]])return false}return true}
+  function shown(q){var t=nSel(fTypes)?fTypes[q.type||"li"]:true;if(!t)return false;if(nSel(fStatus)){var so=stOf(q);if(!so||!fStatus[so[0]==="Published"?"Posted":so[0]])return false}return true}
   (function(){
     var btn=document.getElementById("fBtn"),pop=document.getElementById("fPop");
     function build(){
       var h='<div class="fh2">Content type</div>'+Object.keys(TYPES).map(function(k){return '<label><input type="checkbox" data-ft="'+k+'"'+(fTypes[k]?" checked":"")+'> '+TYPES[k]+'</label>'}).join("")+
-        '<div class="fh2">Status</div>'+STATUS.map(function(x){return '<label><input type="checkbox" data-fs="'+x[0]+'"'+(fStatus[x[0]]?" checked":"")+'> <i class="fd" style="background:'+x[1]+'"></i>'+x[0]+'</label>'}).join("")+
+        '<div class="fh2">Status</div>'+STATUS.map(function(x){return '<label><input type="checkbox" data-fs="'+x[0]+'"'+(fStatus[x[0]]?" checked":"")+'> <i class="fd" style="background:'+x[1]+'"></i>'+(x[0]==="Posted"?"Posted / Published":x[0])+'</label>'}).join("")+
         '<button type="button" id="fClear">Clear filters</button>';
       pop.innerHTML=h;
     }
