@@ -788,7 +788,7 @@ function boot(DATA){
   }
   function drawGfx(){
     var el=$e("pm-gfx"),gl=cur.gfx||[],has=gl.length>0;
-    $e("gen-gfx").style.display=has?"":"none";$e("gfx-up").style.display=has?"":"none";$e("gfx-rm").style.display=has?"":"none";
+    $e("gen-gfx").style.display=has?"":"none";$e("gfx-up").style.display=has?"":"none";$e("gfx-rm").style.display=has?"":"none";$e("gfx-dl").style.display=has?"":"none";
     $e("pm-thumbs").className="thumbs"+(gl.length>1?" on":"");
     if(!has){el.className="gfx up";el.innerHTML="\u2191 Upload graphic";$e("pm-gmeta").textContent="";$e("pm-thumbs").innerHTML="";return}
     if(slide>=gl.length)slide=gl.length-1;if(slide<0)slide=0;
@@ -884,6 +884,14 @@ function boot(DATA){
     var had=(p.gfx||[]).length;await loadContent(p);if(p.gfx.length>had)slide=had;
     box.classList.remove("busy");if(cur===p)draw();
   }
+  $e("gfx-dl").onclick=async function(){
+    var p=cur,g=p&&p.gfx&&p.gfx[slide];if(!g)return;
+    var ext=(g.path.match(/\.(\w+)$/)||[0,"jpg"])[1];
+    var name=(clean(p.n||"post").replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"graphic")+((p.gfx.length>1)?"-"+(slide+1):"")+"."+ext;
+    var r=await sbc.storage.from("post-graphics").createSignedUrl(g.path,120,{download:name});
+    if(r.error){alert("Could not download: "+r.error.message);return}
+    var a=document.createElement("a");a.href=r.data.signedUrl;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  };
   $e("gfx-rm").onclick=async function(){
     var p=cur,g=p.gfx&&p.gfx[slide];if(!g||!confirm("Remove this image? Comment pins on it will be removed from the graphic."))return;
     var q=await sbc.from("post_graphics").delete().eq("id",g.id);
@@ -993,7 +1001,7 @@ function boot(DATA){
 <div class="main">
 <div class="hd"><div><h2 id="pm-title"></h2><small id="pm-sub"></small></div><button class="x" id="pm-x" type="button" aria-label="Close">&times;</button></div>
 <h3>Post Copy <button type="button" class="gen" id="gen-copy">+ Add comment</button></h3><div class="copy" id="pm-copy"></div><div class="cmeta" id="pm-cmeta"></div>
-<h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><button type="button" class="gen" id="gfx-rm" style="margin-right:14px">Remove</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Add images</span><input type="file" id="gfx-file" accept="image/*" multiple hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="thumbs" id="pm-thumbs"></div><div class="cmeta" id="pm-gmeta"></div>
+<h3>Graphic <button type="button" class="gen" id="gen-gfx">+ Add comment</button><button type="button" class="gen" id="gfx-dl" style="margin-right:14px">Download</button><button type="button" class="gen" id="gfx-rm" style="margin-right:14px">Remove</button><label class="gen" id="gfx-up" style="margin-right:14px;cursor:pointer"><span id="gfx-up-t">Add images</span><input type="file" id="gfx-file" accept="image/*" multiple hidden></label></h3><div class="gfx" id="pm-gfx"></div><div class="thumbs" id="pm-thumbs"></div><div class="cmeta" id="pm-gmeta"></div>
 </div>
 <div class="feed"><div class="fh"><span>Comments</span><label><input type="checkbox" id="pm-res"> Show resolved</label></div>
 <div class="list" id="pm-list"></div>
