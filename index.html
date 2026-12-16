@@ -143,6 +143,14 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 .post{cursor:pointer}.post:hover{outline-color:var(--ink)}
 .post .cb{float:right;font-size:10px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 5px;margin-left:4px}
 #todayM{margin-left:8px}
+.socwrap{display:flex;gap:16px;align-items:flex-start}
+.calcol{flex:1;min-width:0}
+#planned{width:250px;flex:none;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel)}
+#planned .ph{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between}
+#planned .pnote,#planned .pe{font-size:12px;color:var(--mute);line-height:1.45;margin-bottom:10px}
+#planned .subs{margin:-2px 0 10px 8px;padding-left:8px;border-left:2px solid var(--line);font-size:11.5px;color:var(--mute)}
+#planned .subs div{display:flex;justify-content:space-between;gap:8px;margin:2px 0}
+@media (max-width:900px){.socwrap{flex-direction:column}#planned{width:auto;align-self:stretch}}
 .post .sd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:baseline;background:var(--sc,#999)}
 .stpill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;background:color-mix(in srgb,var(--sc) 22%,transparent);border:1px solid var(--sc);color:var(--ink);margin-left:8px;vertical-align:middle}
 #stFilter{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin-left:auto}
@@ -282,7 +290,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
       <span id="monCount"></span><select id="stFilter" aria-label="Filter by status"></select>
     </div>
     <div class="bar-row" id="calKey"></div>
-    <div class="cal" id="cal"></div>
+    <div class="socwrap"><div class="calcol"><div class="cal" id="cal"></div></div><aside id="planned"></aside></div>
   </div>
 
   <!-- DEV -->
@@ -507,6 +515,25 @@ function boot(DATA){
   var stFilter="";
   (function(){var sel=document.getElementById("stFilter");sel.innerHTML='<option value="">All statuses</option>'+STATUS.map(function(x){return'<option value="'+x[0]+'">'+x[0]+'</option>'}).join("");sel.onchange=function(){stFilter=sel.value;renderCal()}})();
   document.getElementById("calKey").innerHTML=[CATS.who,CATS.solving].map(function(c){return '<span class="key"><span class="sw" style="background:'+c[1]+'"></span>'+c[0]+'</span>'}).join("");
+  function chipHtml(q){
+    var cn=ccount[q.id],so=stOf(q);
+    return '<span class="post'+(stFilter&&(!so||so[0]!==stFilter)?" dim":"")+'" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+(so?'<span class="sd" style="--sc:'+so[1]+'"></span>':'')+esc(q.n)+'<small>'+q.cat+(so?" · "+so[0]:"")+'</small></span>';
+  }
+  var planned=[];
+  (DATA.planned||[]).forEach(function(t){
+    var cat=t.cat==="who"?CATS.who:CATS.solving;
+    var q={id:t.gid||("pl|"+pkey(t.name)),due:"",col:cat[1],n:clean(t.name),cat:cat[0],copy:"",st:t.status||"",subs:t.tasks||[]};
+    planned.push(q);postById[q.id]=q;
+  });
+  function renderPlanned(){
+    var el=document.getElementById("planned"),h='<div class="ph">Planned posts <span class="pc">'+planned.length+'</span></div><div class="pnote">No date yet. Once a due date is set in Asana, the post moves onto the calendar.</div>';
+    if(!planned.length)h+='<div class="pe">Nothing is waiting for a date.</div>';
+    planned.forEach(function(q){
+      h+=chipHtml(q);
+      if(q.subs&&q.subs.length)h+='<div class="subs">'+q.subs.map(function(x){return '<div><span>'+esc(clean(x.name))+'</span>'+(x.due?'<time>'+fmt(x.due)+'</time>':'')+'</div>'}).join("")+'</div>';
+    });
+    el.innerHTML=h;
+  }
   function renderCal(){
     var y=cm.getUTCFullYear(),m=cm.getUTCMonth();
     document.getElementById("monLbl").textContent=cm.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
@@ -518,11 +545,11 @@ function boot(DATA){
       if(x.getUTCDay()===0)h+='<div class="wkr">';
       var k=iso(x), out=x.getUTCMonth()!==m, we=x.getUTCDay()===0||x.getUTCDay()===6;
       h+='<div class="day'+(out?" out":"")+(we?" we":"")+(k===todayIso?" today":"")+'"><div class="dn">'+x.getUTCDate()+'</div>';
-      (posts[k]||[]).forEach(function(q){var cn=ccount[q.id];var so=stOf(q);h+='<span class="post'+(stFilter&&(!so||so[0]!==stFilter)?" dim":"")+'" role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'" style="--tc:'+q.col+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+(so?'<span class="sd" style="--sc:'+so[1]+'"></span>':'')+esc(q.n)+'<small>'+q.cat+(so?" · "+so[0]:"")+'</small></span>';if(!out)count++});
+      (posts[k]||[]).forEach(function(q){h+=chipHtml(q);if(!out)count++});
       h+='</div>';
       if(x.getUTCDay()===6)h+='</div>';
     }
-    document.getElementById("cal").innerHTML=h;
+    document.getElementById("cal").innerHTML=h;renderPlanned();
     document.getElementById("monCount").textContent=count+(count===1?" post":" posts")+" this month";
     document.getElementById("prevM").disabled=cm<=firstM;
     document.getElementById("nextM").disabled=cm>=lastM;
@@ -530,6 +557,7 @@ function boot(DATA){
   document.getElementById("prevM").onclick=function(){cm=new Date(Date.UTC(cm.getUTCFullYear(),cm.getUTCMonth()-1,1));renderCal()};
   document.getElementById("nextM").onclick=function(){cm=new Date(Date.UTC(cm.getUTCFullYear(),cm.getUTCMonth()+1,1));renderCal()};
   document.getElementById("todayM").onclick=function(){cm=new Date(curM);renderCal()};
+  document.getElementById("planned").addEventListener("click",function(e){var t=e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")])openPost(postById[t.getAttribute("data-pid")])});
   document.getElementById("cal").addEventListener("click",function(e){var t=e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")])openPost(postById[t.getAttribute("data-pid")])});
   document.getElementById("cal").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){var t=e.target.closest&&e.target.closest(".post");if(t&&postById[t.getAttribute("data-pid")]){e.preventDefault();openPost(postById[t.getAttribute("data-pid")])}}});
 
@@ -576,7 +604,7 @@ function boot(DATA){
   function openPost(p){
     cur=p;draft=null;selId=null;editing=false;dirty=false;slide=0;revs=[];$e("pm-copy").innerHTML="";
     $e("pm-title").textContent=p.n.replace(/^(LinkedIn Posts?|Company)\s*:\s*/i,"");
-    $e("pm-sub").innerHTML=esc(p.cat+" · "+d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}))+(stOf(p)?'<span class="stpill" style="--sc:'+stOf(p)[1]+'">'+stOf(p)[0]+'</span>':"");
+    $e("pm-sub").innerHTML=esc(p.cat+" · "+(p.due?d(p.due).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric",timeZone:"UTC"}):"Date not set yet"))+(stOf(p)?'<span class="stpill" style="--sc:'+stOf(p)[1]+'">'+stOf(p)[0]+'</span>':"");
     $e("pm").classList.add("open");$e("pm").setAttribute("aria-hidden","false");
     loadContent(p).catch(function(){}).then(function(){if(cur===p){refresh();loadRevs()}});
   }
