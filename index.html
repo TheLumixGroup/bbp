@@ -167,6 +167,7 @@ label.tog{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:va
 .fpop label{display:flex;align-items:center;gap:7px;padding:3px 0;cursor:pointer}
 .fpop .fd{width:9px;height:9px;border-radius:50%;display:inline-block}
 .fpop #fClear{margin-top:10px;width:100%;font:inherit;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);cursor:pointer}
+.post.done small,.post.done .eb{color:color-mix(in srgb,var(--ink) 80%,transparent)}
 .post .eb{display:block;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);font-weight:700;margin-bottom:1px}
 .post.nc{cursor:default}.post.nc:hover{outline-color:color-mix(in srgb,var(--ink) 14%,transparent)}
 .post.dim{opacity:.25}
@@ -561,8 +562,8 @@ function boot(DATA){
   cm=new Date(curM); if(curM<firstM)firstM=new Date(curM); if(curM>lastM)lastM=new Date(curM);
   var postById={}; Object.keys(posts).forEach(function(k){posts[k].forEach(function(p){postById[p.id]=p})});
   var ccount={};
-  var STATUS=[["Not started","#8a8a85"],["In progress","#2f80c0"],["Ready for client review","#d9941e"],["Approved","#2f9e5f"],["Posted","#7a5cb0"]];
-  var STC={};STATUS.forEach(function(x){STC[x[0].toLowerCase()]=x});STC["published"]=["Published","#7a5cb0"];
+  var STATUS=[["Not started","#8a8a85"],["In progress","#2f80c0"],["Ready for client review","#d9941e"],["Approved","#2f9e5f"],["Posted","#00A6F2"]];
+  var STC={};STATUS.forEach(function(x){STC[x[0].toLowerCase()]=x});STC["published"]=["Published","#00A6F2"];
   function stOf(p){return STC[(p.st||"").toLowerCase()]||null}
   /* filters: empty set = show everything */
   var fTypes={},fStatus={},fTouched=false,applyFilters=function(){};
@@ -589,7 +590,7 @@ function boot(DATA){
   function chipHtml(q){
     var cn=ccount[q.id],so=stOf(q);
     var clk=(q.type||"li")==="li";
-    return '<span class="post'+(clk?"":" nc")+'"'+(clk?' role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'"':'')+' style="--tc:'+q.col+(so?';--sc:'+so[1]:'')+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+'<span class="eb">'+esc(TYPES[q.type||"li"])+'</span>'+esc(q.n)+(so?'<small>'+so[0]+'</small>':'')+'</span>';
+    return '<span class="post'+(clk?"":" nc")+(so&&(so[0]==="Posted"||so[0]==="Published")?" done":"")+'"'+(clk?' role="button" tabindex="0" data-pid="'+esc(q.id).replace(/"/g,"&quot;")+'"':'')+' style="--tc:'+q.col+(so?';--sc:'+so[1]:'')+'">'+(cn?'<span class="cb" title="Open comments">'+cn+'</span>':'')+(rcount[q.id]?(rcount[q.id].c?'<span class="rv no" title="Needs changes">\u2717</span>':'<span class="rv ok" title="Approved">\u2713</span>'):'')+'<span class="eb">'+esc(TYPES[q.type||"li"])+'</span>'+esc(q.n)+(so?'<small>'+so[0]+'</small>':'')+'</span>';
   }
   var planned=[];
   (DATA.planned||[]).forEach(function(t){
