@@ -565,7 +565,7 @@ function boot(DATA){
   var STC={};STATUS.forEach(function(x){STC[x[0].toLowerCase()]=x});STC["published"]=["Published","#7a5cb0"];
   function stOf(p){return STC[(p.st||"").toLowerCase()]||null}
   /* filters: empty set = show everything */
-  var fTypes={},fStatus={};
+  var fTypes={},fStatus={},fTouched=false,applyFilters=function(){};
   function nSel(o){return Object.keys(o).filter(function(k){return o[k]}).length}
   function shown(q){var t=nSel(fTypes)?fTypes[q.type||"li"]:true;if(!t)return false;if(nSel(fStatus)){var so=stOf(q);if(!so||!fStatus[so[0]==="Published"?"Posted":so[0]])return false}return true}
   (function(){
@@ -579,9 +579,10 @@ function boot(DATA){
     function badge(){var n=nSel(fTypes)+nSel(fStatus);var b=document.getElementById("fN");b.textContent=n||"";b.style.display=n?"":"none";btn.classList.toggle("on",!!n)}
     btn.onclick=function(e){e.stopPropagation();if(pop.hidden){build();pop.hidden=false}else pop.hidden=true};
     pop.addEventListener("click",function(e){e.stopPropagation()});
-    pop.addEventListener("change",function(e){var t=e.target;if(t.hasAttribute("data-ft"))fTypes[t.getAttribute("data-ft")]=t.checked;if(t.hasAttribute("data-fs"))fStatus[t.getAttribute("data-fs")]=t.checked;badge();renderCal()});
-    pop.addEventListener("click",function(e){if(e.target.id==="fClear"){fTypes={};fStatus={};build();badge();renderCal()}});
+    pop.addEventListener("change",function(e){var t=e.target;if(t.hasAttribute("data-ft"))fTypes[t.getAttribute("data-ft")]=t.checked;if(t.hasAttribute("data-fs"))fStatus[t.getAttribute("data-fs")]=t.checked;fTouched=true;badge();renderCal()});
+    pop.addEventListener("click",function(e){if(e.target.id==="fClear"){fTouched=true;fTypes={};fStatus={};build();badge();renderCal()}});
     document.addEventListener("click",function(){pop.hidden=true});
+    applyFilters=function(){badge();renderCal()};
     badge();
   })();
   document.getElementById("calKey").innerHTML=[CATS.who,CATS.solving].map(function(c){return '<span class="key"><span class="sw" style="background:'+c[1]+'"></span>'+c[0]+'</span>'}).join("");
@@ -842,7 +843,9 @@ function boot(DATA){
     if(!canEdit)h+='<div class="rb"><button class="ap'+(mine&&mine.decision==="approved"?" on":"")+'" data-act="review" data-d="approved">\u2713 Approve</button><button class="ch'+(mine&&mine.decision==="changes"?" on":"")+'" data-act="review" data-d="changes">\u2717 Needs changes</button></div>';
     el.innerHTML=h;
   }
-  if(sbc)sbc.from("copy_editors").select("user_id").maybeSingle().then(function(r){canEdit=!!(r.data&&r.data.user_id);if(cur)drawGfx()});
+  if(sbc)sbc.from("copy_editors").select("user_id").maybeSingle().then(function(r){canEdit=!!(r.data&&r.data.user_id);if(cur)drawGfx();
+    /* reviewers open on the client-facing view: LinkedIn posts that are ready for review (editors see everything) */
+    if(!canEdit&&!fTouched){fTypes={li:true};fStatus={"Ready for client review":true};applyFilters()}});
   async function loadContent(p){
     var r=await Promise.all([sbc.from("post_copy").select("copy,updated_by,updated_at").eq("post_key",p.id).maybeSingle(),sbc.from("post_graphics").select("id,path,orig_path,position,uploaded_by,created_at").eq("post_key",p.id).order("position").order("created_at")]);
     p.hasCopyRow=!!(r[0].data);
